@@ -461,9 +461,9 @@ class TestServeCommand(FunctionalCLIBase):
                 try:
                     conn.request("GET", "/stats")
                     stats_resp = conn.getresponse()
-                    self.assertEqual(stats_resp.status, 403)
+                    self.assertEqual(stats_resp.status, 401)
                     stats_body = json.loads(stats_resp.read().decode("utf-8"))
-                    self.assertEqual(stats_body["error"], "forbidden")
+                    self.assertEqual(stats_body["error"], "unauthorized")
 
                     login_body = json.dumps(
                         {"username": "alice", "password": "secret"}

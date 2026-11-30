@@ -120,11 +120,11 @@ class TestStatsRoute(ServeRoutesTestCase):
         resp = self._request_expecting_abort(
             "GET",
             "/stats",
-            403,
+            401,
             description="Not allowed to access endpoint without bearer token",
         )
         body = json.loads(resp.data)
-        self.assertEqual(body["error"], "forbidden")
+        self.assertEqual(body["error"], "unauthorized")
 
     def test_stats_rejects_invalid_token(self):
         init_database()

@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "GPL-2.0-or-later" }
 dependencies = [
-  "RFL.log>=1.9.0",
+  "RFL.log>=1.11.0",
 ]
 
 [project.scripts]
@@ -27,9 +27,9 @@ slurm-quota-web = "slurm_quota.web.cli:main"
 [project.optional-dependencies]
 serve = [
   "flask>=2",
-  "RFL.authentication[jwt,ldap]>=1.8.0",
-  "RFL.settings>=1.8.0",
-  "RFL.web>=1.8.0",
+  "RFL.authentication[jwt,ldap]>=1.11.0",
+  "RFL.settings>=1.11.0",
+  "RFL.web>=1.11.0",
 ]
 web = [
   "flask>=2",
@@ -40,9 +40,9 @@ dev = [
   "pytest-cov",
   "flask>=2",
   "jinja2>=2",
-  "RFL.authentication[jwt,ldap]>=1.8.0",
-  "RFL.settings>=1.8.0",
-  "RFL.web>=1.8.0",
+  "RFL.authentication[jwt,ldap]>=1.11.0",
+  "RFL.settings>=1.11.0",
+  "RFL.web>=1.11.0",
 ]
 
 [tool.setuptools.packages.find]

@@ -64,6 +64,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   ignored on accounts (resp. users) and all those without consumption were pruned (#132).
 - REST API audit logs of quota, consumption, default quotas and GPU factor changes name the acting user with `by=` key
   instead of `manager=`, consistently with role changes audit logs (#139).
+- Require RFL >= 1.11.0.
 
 ### Fixed
 
@@ -77,6 +78,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Last updated times displayed by web dashboard in local time zone with time zone name, like in CLI, instead of UTC
   without time zone (#136).
 - `slurm-quota stats` does not print colors when standard output is not a terminal (#138).
+- REST API responds HTTP 401 instead of 403 to requests without bearer token, as the client is not authenticated (#134).
 
 ### Documentation
 
