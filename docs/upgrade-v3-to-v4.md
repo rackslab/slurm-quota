@@ -164,7 +164,7 @@ Check that the number of synchronized associations reported in the logs matches 
 Slurm:
 
 ```bash
-sudo journalctl -u slurm-quota-sync.service --grep Synchronized --lines 1
+sudo journalctl -u slurm-quota-sync.service --grep Synchronized --reverse --lines 1
 sacctmgr --noheader --parsable2 list associations format=user,account | grep --count --invert-match '^|'
 ```
 
@@ -179,9 +179,12 @@ Check the API health endpoint and statistics on the controller node. Legacy cons
 `(unattributed)` user and account:
 
 ```bash
-curl https://127.0.0.1:9911/health
+curl https://controller:9911/health
 slurm-quota stats
 ```
+
+Replace `controller` with the host name of the controller in `SLURM_QUOTA_URL`, it must match a name of the REST API TLS
+certificate. Use `http://` instead when TLS is disabled or terminated at a reverse proxy on the controller.
 
 ## 3. Release the maintenance reservation
 
