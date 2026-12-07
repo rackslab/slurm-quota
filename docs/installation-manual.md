@@ -104,10 +104,11 @@ sudo systemctl enable --now slurm-quota.socket
 
 # Service verification
 sudo systemctl status slurm-quota.socket
-curl https://127.0.0.1:9911/health
+curl https://controller:9911/health
 ```
 
-Use `http://` instead when TLS is disabled or terminated at a reverse proxy on the controller. The service automatically
+Replace `controller` with the host name of the controller, it must match a name of the REST API TLS certificate. Use
+`http://` instead when TLS is disabled or terminated at a reverse proxy on the controller. The service automatically
 stops after 10 minutes of inactivity (configurable via `--idle-timeout` in `slurm-quota.service`, with `0` meaning no
 idle timeout). Restart after changing `serve.ini`:
 

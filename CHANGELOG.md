@@ -103,6 +103,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   to version 3 (#135).
 - Path of `slurm-quota-serve`, `slurm-quota-sync` and `slurm-quota-web` commands installed in `/usr/libexec/slurm-quota`
   by RPM packages, outside of the `PATH`, in README and man pages (#137).
+- Health check of the REST API in the installation manual, with the host name of the controller matching the TLS
+  certificate instead of `127.0.0.1`.
 
 ## [3.0.1] - 2026-08-25
 
