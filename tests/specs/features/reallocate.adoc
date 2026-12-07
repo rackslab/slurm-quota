@@ -120,7 +120,7 @@ Prerequisites::
 * <<FT-REALLOCATE-001>> passed, before <<FT-REALLOCATE-002>>.
 * A user `<user>` with unattributed consumption only ran jobs on an account `<account>` since `<start>`.
 Steps::
-. As `{admin_user}`, run `slurm-quota adjust --user <user> --account '(unattributed)' --cpu --minutes=+<n>`, with `<n>`
+. As `{admin_user}`, run `slurm-quota adjust consumption --user <user> --account '(unattributed)' --cpu --minutes=+<n>`, with `<n>`
 higher than the unattributed consumption of `<account>`.
 . As root on `{controller}`, run `slurm-quota-reallocate --starttime <start> --dry-run`.
 . As root, run `slurm-quota-reallocate --starttime <start> --correct-users --dry-run`.
@@ -136,7 +136,7 @@ higher than the unattributed consumption of `<account>`.
 `SLURM_QUOTA_DB=/tmp/slurm-quota-copy.db slurm-quota-reallocate --starttime <start> --correct-users=<user>`.
 . As `{user_a}`, run
 `sqlite3 /tmp/slurm-quota-copy.db "SELECT SUM(consumed_cpu_seconds) FROM user_account_consumption WHERE username = '<user>'"`.
-. As `{admin_user}`, run `slurm-quota adjust --user <user> --account '(unattributed)' --cpu --minutes=-<n>`.
+. As `{admin_user}`, run `slurm-quota adjust consumption --user <user> --account '(unattributed)' --cpu --minutes=-<n>`.
 . As `{admin_user}`, run `slurm-quota stats --all --seconds --no-breakdown`.
 Expected results::
 * The first dry run warns that `<account>` gets more than its unattributed consumption, lists `<user>` among the users

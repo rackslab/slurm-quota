@@ -21,6 +21,7 @@ import slurm_quota
 from slurm_quota.database import (
     active_app_token_exists,
     adjust_consumed_seconds as db_adjust_consumed_seconds,
+    adjust_quota_minutes as db_adjust_quota_minutes,
     append_account_comment,
     append_user_comment,
     connect_database,
@@ -611,6 +612,55 @@ def set_quota(entity: str, name: str, resource: str) -> Any:
             logger.error("append reason to %s comment failed: %s", entity_label, exc)
             return jsonify({"error": "db_error"}), 500
     return "", 204
+
+
+@authorize("quotas:write")
+def adjust_quota(entity: str, name: str, resource: str) -> Any:
+    if entity == "users":
+        _validate_username(name)
+        entity_label = "user"
+    elif entity == "accounts":
+        _validate_account(name)
+        entity_label = "account"
+    else:
+        abort(404)
+    if resource not in ("cpu", "gpu"):
+        abort(400, description="Invalid resource")
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        abort(400, description="Invalid JSON body")
+    delta_minutes = payload.get("delta_minutes")
+    if not isinstance(delta_minutes, int) or isinstance(delta_minutes, bool):
+        abort(400, description="delta_minutes must be an integer")
+    reason = _parse_optional_reason(payload)
+    append_comment = _parse_append_reason(payload, reason)
+    try:
+        total = db_adjust_quota_minutes(entity_label, name, resource, delta_minutes)
+    except ValueError as exc:
+        abort(400, description=str(exc))
+    except sqlite3.Error as exc:
+        logger.error("adjust %s %s quota failed: %s", entity_label, resource, exc)
+        return jsonify({"error": "db_error"}), 500
+    logger.info(
+        "quota %s %s: by=%s name=%s delta=%+d total=%d reason=%s",
+        entity_label,
+        resource,
+        cast(str, request.user.login),
+        name,
+        delta_minutes,
+        total,
+        "n/a" if reason is None else repr(reason),
+    )
+    if append_comment:
+        try:
+            if entity == "users":
+                append_user_comment(name, append_comment)
+            else:
+                append_account_comment(name, append_comment)
+        except sqlite3.Error as exc:
+            logger.error("append reason to %s comment failed: %s", entity_label, exc)
+            return jsonify({"error": "db_error"}), 500
+    return jsonify({"quota_minutes": total})
 
 
 @authorize("comments:write")

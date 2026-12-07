@@ -11,6 +11,8 @@ from unittest.mock import patch
 from slurm_quota.client import ServiceHTTPError, ServiceUnreachableError
 from slurm_quota.commands import (
     RELOGIN_GUIDANCE,
+    adjust_consumption_command,
+    adjust_quota_command,
     create_status_bar,
     prune_command,
     role_grant_command,
@@ -573,6 +575,118 @@ class TestCommentCommands(SlurmQuotaTestCase):
             [
                 "ERROR:slurm_quota:Access denied: operator or admin role required "
                 "to set comments"
+            ],
+        )
+
+
+class TestAdjustCommands(SlurmQuotaTestCase):
+    def _run(self, command, *args, **kwargs):
+        buf = io.StringIO()
+        with (
+            patch("slurm_quota.commands.ClientToken.load_value", return_value="token"),
+            patch("slurm_quota.commands.APIClient") as m_client,
+            redirect_stdout(buf),
+        ):
+            m_client.return_value.adjust_consumption.return_value = 5400
+            m_client.return_value.adjust_quota.return_value = 1200
+            command(*args, **kwargs)
+        return buf.getvalue(), m_client.return_value
+
+    def test_adjust_consumption(self):
+        out, api = self._run(
+            adjust_consumption_command, "bob", "hpc", True, False, 30, None
+        )
+        self.assertEqual(
+            out,
+            "Successfully adjusted CPU consumed time for user bob on account hpc: "
+            "+30 minutes (new total: 90 minutes)\n",
+        )
+        api.adjust_consumption.assert_called_once_with(
+            "bob", "hpc", "cpu", 1800, reason=None, append_reason=True
+        )
+
+    def test_adjust_user_quota_in_hours(self):
+        out, api = self._run(
+            adjust_quota_command,
+            "bob",
+            None,
+            False,
+            True,
+            None,
+            2,
+            "thesis",
+            append_reason=False,
+        )
+        self.assertEqual(
+            out,
+            "Successfully adjusted GPU quota for user bob: +2 hours "
+            "(new quota: 20.00 hours)\n",
+        )
+        api.adjust_quota.assert_called_once_with(
+            "users", "bob", "gpu", 120, reason="thesis", append_reason=False
+        )
+
+    def test_adjust_account_quota_in_seconds(self):
+        out, api = self._run(
+            adjust_quota_command, None, "hpc", True, False, None, None, seconds=-600
+        )
+        self.assertEqual(
+            out,
+            "Successfully adjusted CPU quota for account hpc: -600 seconds "
+            "(new quota: 1200 minutes)\n",
+        )
+        api.adjust_quota.assert_called_once_with(
+            "accounts", "hpc", "cpu", -10, reason=None, append_reason=True
+        )
+
+    def test_adjust_quota_rejects_partial_minutes(self):
+        with (
+            patch("slurm_quota.commands.APIClient") as m_client,
+            self.assertLogs("slurm_quota", level="ERROR") as log_cm,
+            self.assertRaises(SystemExit) as cm,
+        ):
+            adjust_quota_command("bob", None, True, False, None, None, seconds=+90)
+        self.assertEqual(cm.exception.code, 1)
+        self.assertEqual(
+            log_cm.output,
+            ["ERROR:slurm_quota:Quota delta must be a whole number of minutes."],
+        )
+        m_client.return_value.adjust_quota.assert_not_called()
+
+    def test_adjust_quota_reports_api_error(self):
+        with (
+            patch("slurm_quota.commands.ClientToken.load_value", return_value="token"),
+            patch("slurm_quota.commands.APIClient") as m_client,
+            self.assertLogs("slurm_quota", level="ERROR") as log_cm,
+            self.assertRaises(SystemExit) as cm,
+        ):
+            m_client.return_value.adjust_quota.side_effect = ServiceHTTPError(
+                400, message="CPU quota of user bob is unlimited"
+            )
+            adjust_quota_command("bob", None, True, False, 60, None)
+        self.assertEqual(cm.exception.code, 1)
+        self.assertEqual(
+            log_cm.output,
+            [
+                "ERROR:slurm_quota:API request failed: HTTP 400: "
+                "CPU quota of user bob is unlimited"
+            ],
+        )
+
+    def test_adjust_quota_reports_forbidden(self):
+        with (
+            patch("slurm_quota.commands.ClientToken.load_value", return_value="token"),
+            patch("slurm_quota.commands.APIClient") as m_client,
+            self.assertLogs("slurm_quota", level="ERROR") as log_cm,
+            self.assertRaises(SystemExit),
+        ):
+            m_client.return_value.adjust_quota.side_effect = ServiceHTTPError(403)
+            adjust_quota_command(None, "hpc", True, False, 60, None)
+        self.assertEqual(
+            log_cm.output,
+            [
+                "ERROR:slurm_quota:Access denied: operator or admin role required "
+                "to adjust quotas"
             ],
         )
 

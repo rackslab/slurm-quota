@@ -110,6 +110,11 @@ class SlurmQuotaServeApp(Flask, RFLTokenizedWebApp):
             methods=["PUT"],
         )
         self.add_url_rule(
+            "/quotas/<entity>/<name>/<resource>",
+            view_func=routes.adjust_quota,
+            methods=["PATCH"],
+        )
+        self.add_url_rule(
             "/comments/<entity>/<name>",
             view_func=routes.set_comment,
             methods=["PUT"],

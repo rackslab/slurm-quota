@@ -2,7 +2,19 @@
 
 from __future__ import annotations
 
-from slurm_quota.database import grant_operator, init_database
+import sqlite3
+from unittest.mock import patch
+
+from werkzeug.exceptions import NotFound
+
+from slurm_quota.database import (
+    grant_operator,
+    init_database,
+    set_account_gpu_quota,
+    set_account_quota,
+    set_user_gpu_quota,
+    set_user_quota,
+)
 from tests.unit.serve.routes.base import ServeRoutesTestCase, app
 
 
@@ -445,3 +457,204 @@ class TestQuotasRoute(ServeRoutesTestCase):
                 ("weather_cluster",),
             ).fetchone()
         self.assertEqual(row, (2222, 200))
+
+
+class TestAdjustQuotaRoute(ServeRoutesTestCase):
+    def _quotas(self, table: str, key: str, name: str) -> tuple[int, int]:
+        with self.db_connection() as conn:
+            return conn.execute(
+                f"SELECT quota_cpu_minutes, quota_gpu_minutes FROM {table} "
+                f"WHERE {key} = ?",
+                (name,),
+            ).fetchone()
+
+    def test_admin_adjusts_user_cpu_quota(self):
+        init_database()
+        set_user_quota("bob", 600)
+        client = app.test_client()
+        with self.assertLogs("slurm_quota", level="INFO") as log_cm:
+            resp = client.patch(
+                "/quotas/users/bob/cpu",
+                headers=self._headers("alice"),
+                json={"delta_minutes": 120},
+            )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.get_json(), {"quota_minutes": 720})
+        self.assertEqual(
+            log_cm.output,
+            [
+                "INFO:slurm_quota:quota user cpu: by=alice name=bob delta=+120 "
+                "total=720 reason=n/a",
+            ],
+        )
+        self.assertEqual(self._quotas("users", "username", "bob")[0], 720)
+
+    def test_operator_adjusts_user_gpu_quota(self):
+        init_database()
+        set_user_gpu_quota("bob", 100)
+        with self.db_connection() as conn:
+            grant_operator(conn, "carol")
+            conn.commit()
+        client = app.test_client()
+        resp = client.patch(
+            "/quotas/users/bob/gpu",
+            headers=self._headers("carol"),
+            json={"delta_minutes": -40},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.get_json(), {"quota_minutes": 60})
+        self.assertEqual(self._quotas("users", "username", "bob")[1], 60)
+
+    def test_admin_adjusts_account_quotas(self):
+        init_database()
+        set_account_quota("hpc", 1000)
+        set_account_gpu_quota("hpc", 10)
+        client = app.test_client()
+        with self.assertLogs("slurm_quota", level="INFO") as log_cm:
+            resp_cpu = client.patch(
+                "/quotas/accounts/hpc/cpu",
+                headers=self._headers("alice"),
+                json={"delta_minutes": -1000, "reason": "end of grant"},
+            )
+            resp_gpu = client.patch(
+                "/quotas/accounts/hpc/gpu",
+                headers=self._headers("alice"),
+                json={"delta_minutes": 5, "append_reason": False},
+            )
+        self.assertEqual(resp_cpu.get_json(), {"quota_minutes": 0})
+        self.assertEqual(resp_gpu.get_json(), {"quota_minutes": 15})
+        self.assertEqual(
+            log_cm.output,
+            [
+                "INFO:slurm_quota:quota account cpu: by=alice name=hpc delta=-1000 "
+                "total=0 reason='end of grant'",
+                "INFO:slurm_quota:quota account gpu: by=alice name=hpc delta=+5 "
+                "total=15 reason=n/a",
+            ],
+        )
+        self.assertEqual(self._quotas("accounts", "account", "hpc"), (0, 15))
+
+    def test_admin_adjusts_quota_with_at_sign(self):
+        init_database()
+        set_account_quota("lab@site", 10)
+        client = app.test_client()
+        resp = client.patch(
+            "/quotas/accounts/lab@site/cpu",
+            headers=self._headers("alice"),
+            json={"delta_minutes": 5},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.get_json(), {"quota_minutes": 15})
+
+    def test_user_cannot_adjust_quota(self):
+        init_database()
+        set_user_quota("bob", 600)
+        self._request_expecting_abort(
+            "PATCH",
+            "/quotas/users/bob/cpu",
+            403,
+            description="Insufficient permissions",
+            headers=self._headers("bob"),
+            json={"delta_minutes": 60},
+        )
+        self.assertEqual(self._quotas("users", "username", "bob")[0], 600)
+
+    def test_unlimited_quota_returns_400(self):
+        init_database()
+        set_user_quota("bob", -1)
+        self._request_expecting_abort(
+            "PATCH",
+            "/quotas/users/bob/cpu",
+            400,
+            description="CPU quota of user bob is unlimited",
+            headers=self._headers("alice"),
+            json={"delta_minutes": 60},
+        )
+
+    def test_negative_quota_returns_400(self):
+        init_database()
+        set_account_quota("hpc", 30)
+        self._request_expecting_abort(
+            "PATCH",
+            "/quotas/accounts/hpc/cpu",
+            400,
+            description=(
+                "CPU quota of account hpc would become negative (30 -60 minutes)"
+            ),
+            headers=self._headers("alice"),
+            json={"delta_minutes": -60},
+        )
+        self.assertEqual(self._quotas("accounts", "account", "hpc")[0], 30)
+
+    def test_missing_user_returns_400(self):
+        init_database()
+        self._request_expecting_abort(
+            "PATCH",
+            "/quotas/users/missing/cpu",
+            400,
+            description="User not found: missing",
+            headers=self._headers("alice"),
+            json={"delta_minutes": 60},
+        )
+
+    def test_invalid_username_returns_400(self):
+        self._request_expecting_abort(
+            "PATCH",
+            "/quotas/users/bad name/cpu",
+            400,
+            description="Invalid username",
+            headers=self._headers("alice"),
+            json={"delta_minutes": 60},
+        )
+
+    def test_unknown_entity_returns_404(self):
+        self._request_expecting_abort(
+            "PATCH",
+            "/quotas/groups/bob/cpu",
+            404,
+            description=NotFound.description,
+            headers=self._headers("alice"),
+            json={"delta_minutes": 60},
+        )
+
+    def test_invalid_resource_returns_400(self):
+        self._request_expecting_abort(
+            "PATCH",
+            "/quotas/users/bob/mem",
+            400,
+            description="Invalid resource",
+            headers=self._headers("alice"),
+            json={"delta_minutes": 60},
+        )
+
+    def test_invalid_delta_returns_400(self):
+        for body in (
+            {},
+            {"delta_minutes": "60"},
+            {"delta_minutes": 1.5},
+            {"delta_minutes": True},
+        ):
+            with self.subTest(body=body):
+                self._request_expecting_abort(
+                    "PATCH",
+                    "/quotas/users/bob/cpu",
+                    400,
+                    description="delta_minutes must be an integer",
+                    headers=self._headers("alice"),
+                    json=body,
+                )
+
+    def test_db_error_returns_500(self):
+        init_database()
+        with patch(
+            "slurm_quota.serve.routes.db_adjust_quota_minutes",
+            side_effect=sqlite3.Error("boom"),
+        ):
+            client = app.test_client()
+            resp = client.patch(
+                "/quotas/users/bob/cpu",
+                headers=self._headers("alice"),
+                json={"delta_minutes": 60},
+            )
+        self.assertEqual(resp.status_code, 500)
+        self.assertEqual(resp.get_json(), {"error": "db_error"})

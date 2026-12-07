@@ -826,6 +826,53 @@ class TestAPIClientConsumption(SlurmQuotaTestCase):
             APIClient(token="jwt").adjust_consumption("bob", "hpc", "cpu", 10)
 
 
+class TestAPIClientAdjustQuota(SlurmQuotaTestCase):
+    def test_adjust_user_quota_sends_patch(self):
+        with patch(
+            "slurm_quota.client.urlopen",
+            return_value=_FakeUrlopenResponse({"quota_minutes": 720}),
+        ) as m_urlopen:
+            quota = APIClient(token="jwt").adjust_quota("users", "bob", "cpu", 120)
+        self.assertEqual(quota, 720)
+        req = m_urlopen.call_args[0][0]
+        self.assertEqual(req.method, "PATCH")
+        self.assertIn("/quotas/users/bob/cpu", req.full_url)
+        self.assertEqual(json.loads(req.data.decode("utf-8")), {"delta_minutes": 120})
+
+    def test_adjust_account_quota_sends_reason(self):
+        with patch(
+            "slurm_quota.client.urlopen",
+            return_value=_FakeUrlopenResponse({"quota_minutes": 0}),
+        ) as m_urlopen:
+            APIClient(token="jwt").adjust_quota(
+                "accounts", "hpc", "gpu", -60, reason="end", append_reason=False
+            )
+        req = m_urlopen.call_args[0][0]
+        self.assertIn("/quotas/accounts/hpc/gpu", req.full_url)
+        self.assertEqual(
+            json.loads(req.data.decode("utf-8")),
+            {"delta_minutes": -60, "reason": "end", "append_reason": False},
+        )
+
+    def test_adjust_quota_raises_service_http_error(self):
+        with (
+            patch("slurm_quota.client.urlopen", side_effect=fake_http_error(400)),
+            self.assertRaises(ServiceHTTPError) as cm,
+        ):
+            APIClient(token="jwt").adjust_quota("users", "bob", "cpu", 10)
+        self.assertEqual(cm.exception.status, 400)
+
+    def test_adjust_quota_raises_value_error_when_quota_missing(self):
+        with (
+            patch(
+                "slurm_quota.client.urlopen",
+                return_value=_FakeUrlopenResponse({}),
+            ),
+            self.assertRaises(ValueError),
+        ):
+            APIClient(token="jwt").adjust_quota("users", "bob", "cpu", 10)
+
+
 class TestAPIClientTls(SlurmQuotaTestCase):
     def test_http_url_passes_no_ssl_context(self):
         with patch(

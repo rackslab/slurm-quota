@@ -39,7 +39,7 @@ Steps::
 ----
 $ slurm-quota user-quota {user_a} -1
 $ slurm-quota account-gpu-quota {account_a} -1
-$ slurm-quota adjust --user {user_a} --account {account_a} --cpu --minutes=-10
+$ slurm-quota adjust consumption --user {user_a} --account {account_a} --cpu --minutes=-10
 $ slurm-quota comments --user {user_a} "self comment"
 $ slurm-quota default-quotas
 $ slurm-quota set-default-quotas --user-cpu -1

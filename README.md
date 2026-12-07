@@ -323,6 +323,10 @@ Following routes are served by REST API:
 | `PUT /quotas/users/<username>/gpu`                     | Set GPU quota for a user                                                          | **operator**, **admin**                                                                     | `quotas:write`                                             |
 | `PUT /quotas/accounts/<account>/cpu`                   | Set CPU quota for an account                                                      | **operator**, **admin**                                                                     | `quotas:write`                                             |
 | `PUT /quotas/accounts/<account>/gpu`                   | Set GPU quota for an account                                                      | **operator**, **admin**                                                                     | `quotas:write`                                             |
+| `PATCH /quotas/users/<username>/cpu`                   | Adjust CPU quota of a user by a delta                                             | **operator**, **admin**                                                                     | `quotas:write`                                             |
+| `PATCH /quotas/users/<username>/gpu`                   | Adjust GPU quota of a user by a delta                                             | **operator**, **admin**                                                                     | `quotas:write`                                             |
+| `PATCH /quotas/accounts/<account>/cpu`                 | Adjust CPU quota of an account by a delta                                         | **operator**, **admin**                                                                     | `quotas:write`                                             |
+| `PATCH /quotas/accounts/<account>/gpu`                 | Adjust GPU quota of an account by a delta                                         | **operator**, **admin**                                                                     | `quotas:write`                                             |
 | `PUT /comments/users/<username>`                       | Set or clear the comment of a user                                                | **operator**, **admin**                                                                     | `comments:write`                                           |
 | `PUT /comments/accounts/<account>`                     | Set or clear the comment of an account                                            | **operator**, **admin**                                                                     | `comments:write`                                           |
 | `PATCH /consumption/<username>/<account>/cpu`          | Adjust consumed CPU time of a user on an account                                  | **operator**, **admin**                                                                     | `quotas:write`                                             |
@@ -385,7 +389,7 @@ The `slurm-quota` CLI calls the REST API. It offers the following commands:
 | `account-gpu-quota`  | Set GPU quota for an account                                                                                          | **operator**, **admin**                                    |
 | `default-quotas`     | Show default quotas applied to newly auto-created users/accounts                                                      | **operator**, **admin**                                    |
 | `set-default-quotas` | Set default quotas for newly auto-created users/accounts                                                              | **operator**, **admin**                                    |
-| `adjust`             | Adjust consumed CPU or GPU time for a user or account                                                                 | **operator**, **admin**                                    |
+| `adjust`             | Adjust consumption of a user on an account, or quota of a user or account, by a delta                                 | **operator**, **admin**                                    |
 | `gpu-factors`        | Show configured GPU load factors                                                                                      | **operator**, **admin**                                    |
 | `set-gpu-factor`     | Set load factor for a GPU type                                                                                        | **operator**, **admin**                                    |
 
@@ -406,9 +410,9 @@ Users with the **user** role see only their own stats; managers have the same pe
 assigned accounts; operators and admins see all data. Stats are displayed in minutes by default, or in hours or seconds
 with the units selector. User rows can be expanded to show the user's consumption on each account, and account rows to
 show each user's consumption on the account. Operators and admins can edit quotas and adjust consumption inline on the
-dashboard, consumption adjustments being entered in minutes or seconds for a user on an account. Admins can open
-**Manage roles** to list all users with their role, grant or revoke operator and manager access, and assign accounts to
-managers.
+dashboard, quotas being set to a value or changed by a delta in minutes or hours, and consumption adjustments being
+entered in minutes or seconds for a user on an account. Admins can open **Manage roles** to list all users with their
+role, grant or revoke operator and manager access, and assign accounts to managers.
 
 It can run standalone with Flask's built-in HTTP server for local testing, or be launched by a production-ready HTTP
 server (for example Apache with mod_wsgi) as a WSGI application. See [Installation](#web-dashboard) for deployment
@@ -839,21 +843,34 @@ slurm-quota comments --account projX --clear                         # remove co
 slurm-quota account-quota projX 300000 --reason "extension granted"  # appended to projX comment
 ```
 
-- `adjust`: Adjusts consumed CPU/GPU time for one user or one account (operator or admin role required).
+- `adjust consumption`: Adjusts consumed CPU/GPU time of one user on one account (operator or admin role required).
 
 Examples:
 
 ```bash
-slurm-quota adjust --user alice --cpu --minutes=+30     # add 30 consumed CPU minutes
-slurm-quota adjust --user alice --gpu --minutes=-120    # subtract 120 consumed GPU minutes
-slurm-quota adjust --account projX --cpu --hours=+2     # add 2 consumed CPU hours (120 minutes)
-slurm-quota adjust --account projX --gpu --hours=-1     # subtract 1 consumed GPU hour (60 minutes)
-slurm-quota adjust --user alice --cpu --seconds=-45     # subtract 45 consumed CPU seconds
+slurm-quota adjust consumption --user alice --account projX --cpu --minutes=+30   # add 30 consumed CPU minutes
+slurm-quota adjust consumption --user alice --account projX --gpu --minutes=-120  # subtract 120 consumed GPU minutes
+slurm-quota adjust consumption --user alice --account projX --cpu --hours=+2      # add 2 consumed CPU hours
+slurm-quota adjust consumption --user alice --account projX --cpu --seconds=-45   # subtract 45 consumed CPU seconds
 ```
 
 > [!NOTE]
 > - The delta must be explicitly signed (`+` or `-`), for example `+30` or `-30`.
 > - Subtractions are clamped to zero: consumed time never becomes negative.
+
+- `adjust quota`: Increases or decreases the CPU/GPU quota of one user or one account by a delta, instead of setting an
+  absolute value (operator or admin role required).
+
+Examples:
+
+```bash
+slurm-quota adjust quota --user alice --cpu --hours=+10                                # add 10 hours to CPU quota
+slurm-quota adjust quota --account projX --gpu --minutes=-600 --reason "end of grant"  # remove 600 GPU minutes
+```
+
+> [!NOTE]
+> - The delta must be explicitly signed (`+` or `-`). With `--seconds`, it must be a multiple of 60.
+> - Unlimited quotas cannot be adjusted, and adjustments that would make the quota negative are refused.
 
 - `default-quotas` (operator or admin role required): Displays the default CPU/GPU quotas applied to newly auto-created
   users/accounts.

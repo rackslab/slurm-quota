@@ -146,7 +146,7 @@ All users exist in the directory (LDAP) with known passwords, and can log in on 
 of `-1` means unlimited. Unless stated otherwise, all quotas involved in a test are unlimited before its
 prerequisites are applied.
 * Unless stated otherwise, the consumption of the users and accounts involved in a test is reset to zero before the
-test with `slurm-quota adjust`, and they have no pending or running job.
+test with `slurm-quota adjust consumption`, and they have no pending or running job.
 * CPU minutes requested by a job are `number of tasks × time limit in minutes`. GPU minutes requested by a job are
 `number of GPUs × time limit in minutes × GPU load factor`. Consumed CPU time is `allocated CPUs × elapsed time`, as
 reported by `sacct` (`AllocCPUS`, `Elapsed`).

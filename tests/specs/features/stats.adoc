@@ -60,7 +60,7 @@ Feature:: Statistics
 Interface:: CLI
 Objective:: Statistics are displayed in whole minutes by default, or in hours or seconds.
 Prerequisites::
-* `{user_a}` CPU consumption is exactly 5430 seconds (set with `slurm-quota adjust`), and CPU quota is 600 minutes.
+* `{user_a}` CPU consumption is exactly 5430 seconds (set with `slurm-quota adjust consumption`), and CPU quota is 600 minutes.
 Steps::
 . As `{user_a}`, run `slurm-quota stats --no-breakdown`, `slurm-quota stats --no-breakdown --hours` and
 `slurm-quota stats --no-breakdown --seconds`.

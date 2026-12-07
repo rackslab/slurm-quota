@@ -391,6 +391,31 @@ class APIClient:
             success_status=HTTPStatus.NO_CONTENT,
         )
 
+    def adjust_quota(
+        self,
+        entity: Literal["users", "accounts"],
+        name: str,
+        resource: Literal["cpu", "gpu"],
+        delta_minutes: int,
+        *,
+        reason: str | None = None,
+        append_reason: bool = True,
+    ) -> int:
+        """Adjust the quota of a user or an account by a signed delta in
+        minutes, return the new quota in minutes."""
+        body: dict[str, Any] = {"delta_minutes": delta_minutes}
+        _add_reason(body, reason, append_reason)
+        payload = self._api_request(
+            "PATCH",
+            f"quotas/{entity}/{_quote_name(name)}/{resource}",
+            body=body,
+            require_token=True,
+        )
+        quota = payload.get("quota_minutes")
+        if not isinstance(quota, int):
+            raise ValueError("adjust response did not contain quota_minutes")
+        return quota
+
     def set_user_comment(self, username: str, comment: str | None) -> None:
         """Set the comment of a user, None to clear it."""
         self._api_request(

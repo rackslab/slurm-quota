@@ -94,6 +94,7 @@ class TestCommentCommands(FunctionalAPICliBase):
                 [
                     "slurm-quota",
                     "adjust",
+                    "consumption",
                     "--user",
                     "elena",
                     "--account",

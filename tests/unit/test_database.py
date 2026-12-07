@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import sqlite3
+import threading
 from unittest.mock import patch
 
 from slurm_quota.database import (
     adjust_consumed_seconds,
+    adjust_quota_minutes,
     append_account_comment,
     append_user_comment,
     connect_database,
@@ -888,6 +890,94 @@ class TestAdjustConsumedSeconds(SlurmQuotaTestCase):
     def test_adjust_rejects_invalid_resource_type(self):
         with self.assertRaisesRegex(ValueError, "Invalid resource type: mem"):
             adjust_consumed_seconds("alice", "hpc", "mem", 1)
+
+
+class TestAdjustQuotaMinutes(SlurmQuotaTestCase):
+    def _quotas(self, table: str, key: str, name: str) -> tuple[int, int]:
+        with self.db_connection() as conn:
+            return conn.execute(
+                f"SELECT quota_cpu_minutes, quota_gpu_minutes FROM {table} "
+                f"WHERE {key} = ?",
+                (name,),
+            ).fetchone()
+
+    def test_adjust_user_cpu_quota(self):
+        init_database()
+        set_user_quota("alice", 600)
+        set_user_gpu_quota("alice", 60)
+        self.assertEqual(adjust_quota_minutes("user", "alice", "cpu", 120), 720)
+        self.assertEqual(self._quotas("users", "username", "alice"), (720, 60))
+
+    def test_adjust_user_gpu_quota_down(self):
+        init_database()
+        set_user_quota("alice", 600)
+        set_user_gpu_quota("alice", 60)
+        self.assertEqual(adjust_quota_minutes("user", "alice", "gpu", -60), 0)
+        self.assertEqual(self._quotas("users", "username", "alice"), (600, 0))
+
+    def test_adjust_account_quotas(self):
+        init_database()
+        set_account_quota("hpc", 1000)
+        set_account_gpu_quota("hpc", 100)
+        self.assertEqual(adjust_quota_minutes("account", "hpc", "cpu", -400), 600)
+        self.assertEqual(adjust_quota_minutes("account", "hpc", "gpu", 50), 150)
+        self.assertEqual(self._quotas("accounts", "account", "hpc"), (600, 150))
+
+    def test_adjust_rejects_unlimited_quota(self):
+        init_database()
+        set_user_quota("alice", -1)
+        with self.assertRaisesRegex(ValueError, "CPU quota of user alice is unlimited"):
+            adjust_quota_minutes("user", "alice", "cpu", 60)
+        self.assertEqual(self._quotas("users", "username", "alice")[0], -1)
+
+    def test_adjust_rejects_negative_result(self):
+        init_database()
+        set_account_gpu_quota("hpc", 30)
+        with self.assertRaisesRegex(
+            ValueError,
+            r"GPU quota of account hpc would become negative \(30 -31 minutes\)",
+        ):
+            adjust_quota_minutes("account", "hpc", "gpu", -31)
+        self.assertEqual(self._quotas("accounts", "account", "hpc")[1], 30)
+
+    def test_adjust_rejects_missing_user(self):
+        init_database()
+        with self.assertRaisesRegex(ValueError, "User not found: missing"):
+            adjust_quota_minutes("user", "missing", "cpu", 60)
+
+    def test_adjust_rejects_missing_account(self):
+        init_database()
+        with self.assertRaisesRegex(ValueError, "Account not found: missing"):
+            adjust_quota_minutes("account", "missing", "cpu", 60)
+
+    def test_adjust_rejects_invalid_entity_and_resource(self):
+        with self.assertRaisesRegex(ValueError, "Invalid entity type: group"):
+            adjust_quota_minutes("group", "alice", "cpu", 1)
+        with self.assertRaisesRegex(ValueError, "Invalid resource type: mem"):
+            adjust_quota_minutes("user", "alice", "mem", 1)
+
+    def test_concurrent_adjustments_are_not_lost(self):
+        init_database()
+        set_user_quota("alice", 1000)
+        errors: list[BaseException] = []
+
+        def worker(delta: int) -> None:
+            try:
+                for _ in range(10):
+                    adjust_quota_minutes("user", "alice", "cpu", delta)
+            except BaseException as exc:  # pragma: no cover - reported below
+                errors.append(exc)
+
+        threads = [
+            threading.Thread(target=worker, args=(delta,))
+            for delta in (1, 2, 3, -1, 5, 10, -2, 7)
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        self.assertEqual(errors, [])
+        self.assertEqual(self._quotas("users", "username", "alice")[0], 1000 + 10 * 25)
 
 
 class TestUserAccountConsumption(SlurmQuotaTestCase):

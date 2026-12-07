@@ -1053,6 +1053,75 @@ def set_account_gpu_quota(account: str, quota_gpu_minutes: int) -> None:
         raise
 
 
+def adjust_quota_minutes(
+    entity: str, name: str, resource: str, delta_minutes: int
+) -> int:
+    """
+    Adjust CPU/GPU quota of a user or an account by a signed delta.
+
+    The current quota is read and updated in a single immediate transaction, so
+    concurrent adjustments are never lost.
+
+    Args:
+        entity: "user" or "account"
+        name: Username or account name
+        resource: "cpu" or "gpu"
+        delta_minutes: Signed minutes to add/subtract
+
+    Returns:
+        New quota, in minutes
+
+    Raises:
+        ValueError: If entity or resource is invalid, the user/account is
+            missing, the current quota is unlimited or the resulting quota would
+            be negative
+    """
+    entity_mapping = {
+        "user": ("users", "username", "User"),
+        "account": ("accounts", "account", "Account"),
+    }
+    if entity not in entity_mapping:
+        raise ValueError(f"Invalid entity type: {entity}")
+    if resource not in ("cpu", "gpu"):
+        raise ValueError(f"Invalid resource type: {resource}")
+    table, key, label = entity_mapping[entity]
+    column = f"quota_{resource}_minutes"
+
+    conn = connect_database()
+    conn.isolation_level = None  # explicit transaction control
+    try:
+        cursor = conn.cursor()
+        cursor.execute("BEGIN IMMEDIATE")
+        try:
+            cursor.execute(f"SELECT {column} FROM {table} WHERE {key} = ?", (name,))
+            row = cursor.fetchone()
+            if row is None:
+                raise ValueError(f"{label} not found: {name}")
+            current_value = int(row[0])
+            if current_value < 0:
+                raise ValueError(
+                    f"{resource.upper()} quota of {entity} {name} is unlimited"
+                )
+            updated_value = current_value + delta_minutes
+            if updated_value < 0:
+                raise ValueError(
+                    f"{resource.upper()} quota of {entity} {name} would become "
+                    f"negative ({current_value} {delta_minutes:+d} minutes)"
+                )
+            cursor.execute(
+                f"UPDATE {table} SET {column} = ?, "
+                f"last_updated = CURRENT_TIMESTAMP WHERE {key} = ?",
+                (updated_value, name),
+            )
+            cursor.execute("COMMIT")
+        except BaseException:
+            cursor.execute("ROLLBACK")
+            raise
+        return updated_value
+    finally:
+        conn.close()
+
+
 def adjust_consumed_seconds(
     username: str, account: str, resource: str, delta_seconds: int
 ) -> int:

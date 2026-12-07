@@ -159,7 +159,24 @@ _slurm_quota() {
             COMPREPLY+=($(_slurm_quota_complete_users "$cur"))
             ;;
         adjust)
-            COMPREPLY=($(compgen -W "$base_opts --user --account --cpu --gpu --minutes --hours --seconds --reason --no-save-comment" -- "$cur"))
+            local adjust_subcmd=""
+            for (( i=subcmd_idx+1; i<cword; i++ )); do
+                case "${words[i]}" in
+                    consumption|quota)
+                        adjust_subcmd="${words[i]}"
+                        break
+                        ;;
+                esac
+            done
+            local adjust_opts="$base_opts --user --account --cpu --gpu --minutes --hours --seconds --reason --no-save-comment"
+            case "$adjust_subcmd" in
+                consumption|quota)
+                    COMPREPLY=($(compgen -W "$adjust_opts" -- "$cur"))
+                    ;;
+                *)
+                    COMPREPLY=($(compgen -W "$base_opts consumption quota" -- "$cur"))
+                    ;;
+            esac
             ;;
         user-quota|user-gpu-quota)
             if [[ "$cur" == -* ]]; then

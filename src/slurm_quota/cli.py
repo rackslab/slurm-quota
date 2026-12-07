@@ -12,7 +12,8 @@ import sys
 
 from slurm_quota import APP_VERSION
 from slurm_quota.commands import (
-    adjust_command,
+    adjust_consumption_command,
+    adjust_quota_command,
     login_command,
     role_grant_command,
     role_list_command,
@@ -114,6 +115,38 @@ def parse_signed_int(value: str) -> int:
             "must be an explicitly signed integer (for example: +30 or -30)"
         )
     return int(value)
+
+
+def add_adjust_arguments(parser: argparse.ArgumentParser, what: str) -> None:
+    """Add resource, signed delta and reason options of adjust subcommands."""
+    resource_group = parser.add_mutually_exclusive_group(required=True)
+    resource_group.add_argument(
+        "--cpu", action="store_true", help=f"Adjust {what} CPU time"
+    )
+    resource_group.add_argument(
+        "--gpu", action="store_true", help=f"Adjust {what} GPU time"
+    )
+    delta_group = parser.add_mutually_exclusive_group(required=True)
+    delta_group.add_argument(
+        "--minutes",
+        type=parse_signed_int,
+        help="Signed delta in minutes (must include + or - sign)",
+    )
+    delta_group.add_argument(
+        "--hours",
+        type=parse_signed_int,
+        help="Signed delta in hours (must include + or - sign)",
+    )
+    delta_group.add_argument(
+        "--seconds",
+        type=parse_signed_int,
+        help="Signed delta in seconds (must include + or - sign)",
+    )
+    parser.add_argument(
+        "--reason",
+        help="Optional reason for the adjustment (recorded in audit logs)",
+    )
+    add_save_comment_argument(parser)
 
 
 def main():
@@ -325,41 +358,38 @@ def main():
     role_managers_remove_parser.add_argument("username", help="Manager username")
     role_managers_remove_parser.add_argument("account", help="Account to remove")
 
-    # Adjust command
+    # Adjust commands
     adjust_parser = subparsers.add_parser(
         "adjust",
+        help="Adjust consumption or quotas by a signed delta (operator or admin)",
+    )
+    adjust_subparsers = adjust_parser.add_subparsers(
+        dest="adjust_command",
+        metavar="{consumption,quota}",
+        required=True,
+    )
+    adjust_consumption_parser = adjust_subparsers.add_parser(
+        "consumption",
         help="Adjust consumed CPU/GPU time of a user on an account",
     )
-    adjust_parser.add_argument("--user", required=True, help="Username to adjust")
-    adjust_parser.add_argument("--account", required=True, help="Account to adjust")
-    adjust_resource_group = adjust_parser.add_mutually_exclusive_group(required=True)
-    adjust_resource_group.add_argument(
-        "--cpu", action="store_true", help="Adjust consumed CPU minutes"
+    adjust_consumption_parser.add_argument(
+        "--user", required=True, help="Username to adjust"
     )
-    adjust_resource_group.add_argument(
-        "--gpu", action="store_true", help="Adjust consumed GPU minutes"
+    adjust_consumption_parser.add_argument(
+        "--account", required=True, help="Account to adjust"
     )
-    adjust_delta_group = adjust_parser.add_mutually_exclusive_group(required=True)
-    adjust_delta_group.add_argument(
-        "--minutes",
-        type=parse_signed_int,
-        help="Signed delta in minutes (must include + or - sign)",
+    add_adjust_arguments(adjust_consumption_parser, "consumed")
+
+    adjust_quota_parser = adjust_subparsers.add_parser(
+        "quota",
+        help="Adjust CPU/GPU quota of a user or an account",
     )
-    adjust_delta_group.add_argument(
-        "--hours",
-        type=parse_signed_int,
-        help="Signed delta in hours (must include + or - sign)",
+    adjust_quota_target_group = adjust_quota_parser.add_mutually_exclusive_group(
+        required=True
     )
-    adjust_delta_group.add_argument(
-        "--seconds",
-        type=parse_signed_int,
-        help="Signed delta in seconds (must include + or - sign)",
-    )
-    adjust_parser.add_argument(
-        "--reason",
-        help="Optional reason for the adjustment (recorded in audit logs)",
-    )
-    add_save_comment_argument(adjust_parser)
+    adjust_quota_target_group.add_argument("--user", help="Username to adjust")
+    adjust_quota_target_group.add_argument("--account", help="Account to adjust")
+    add_adjust_arguments(adjust_quota_parser, "quota of")
 
     # User-quota command
     user_quota_parser = subparsers.add_parser(
@@ -546,6 +576,10 @@ def main():
             role_parser.print_help()
             sys.exit(1)
     elif args.command == "adjust":
+        if args.adjust_command == "consumption":
+            adjust_command = adjust_consumption_command
+        else:
+            adjust_command = adjust_quota_command
         adjust_command(
             args.user,
             args.account,

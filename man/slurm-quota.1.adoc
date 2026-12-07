@@ -239,9 +239,9 @@ slurm-quota role managers add bob hpc
 slurm-quota role managers remove bob hpc
 ....
 
-=== adjust
+=== adjust consumption
 
-*slurm-quota adjust* *--user* <username> *--account* <account> (*--cpu* | *--gpu*) (*--minutes* <signed_int> | *--hours* <signed_int> | *--seconds* <signed_int>) [*--reason* <text> [*--no-save-comment*]]
+*slurm-quota adjust consumption* *--user* <username> *--account* <account> (*--cpu* | *--gpu*) (*--minutes* <signed_int> | *--hours* <signed_int> | *--seconds* <signed_int>) [*--reason* <text> [*--no-save-comment*]]
 
 Adjust consumed CPU/GPU time of one user on one account. Consumption is recorded
 per user/account pair: the adjustment changes both the user total and the account
@@ -257,10 +257,10 @@ Options:
   Target account (required).
 
 *--cpu*::
-  Adjust consumed CPU minutes.
+  Adjust consumed CPU time.
 
 *--gpu*::
-  Adjust consumed GPU minutes.
+  Adjust consumed GPU time.
 
 *--minutes* <signed_int>::
   Signed delta in minutes, must include `+` or `-` (example: `+30`, `-120`).
@@ -289,9 +289,67 @@ Notes:
 Examples:
 
 ....
-slurm-quota adjust --user alice --account projX --cpu --minutes=+30
-slurm-quota adjust --user alice --account projX --gpu --hours=-1
-slurm-quota adjust --user alice --account projX --cpu --seconds=-45
+slurm-quota adjust consumption --user alice --account projX --cpu --minutes=+30
+slurm-quota adjust consumption --user alice --account projX --gpu --hours=-1
+slurm-quota adjust consumption --user alice --account projX --cpu --seconds=-45
+....
+
+=== adjust quota
+
+*slurm-quota adjust quota* (*--user* <username> | *--account* <account>) (*--cpu* | *--gpu*) (*--minutes* <signed_int> | *--hours* <signed_int> | *--seconds* <signed_int>) [*--reason* <text> [*--no-save-comment*]]
+
+Increase or decrease the CPU/GPU quota of a user or an account by a signed
+delta, instead of setting an absolute value (see *user-quota*,
+*account-quota*, *user-gpu-quota* and *account-gpu-quota*). The delta is
+applied by the service, so concurrent adjustments are never lost.
+Requires a saved JWT token or `SLURM_QUOTA_TOKEN`, and operator or admin role.
+
+Options:
+
+*--user* <username>::
+  Target user.
+
+*--account* <account>::
+  Target account.
+
+*--cpu*::
+  Adjust CPU quota.
+
+*--gpu*::
+  Adjust GPU quota.
+
+*--minutes* <signed_int>::
+  Signed delta in minutes, must include `+` or `-` (example: `+600`, `-120`).
+
+*--hours* <signed_int>::
+  Signed delta in hours, must include `+` or `-`. The new quota is then
+  reported in hours.
+
+*--seconds* <signed_int>::
+  Signed delta in seconds, must include `+` or `-`. Quotas are stored in
+  minutes: the delta must be a multiple of 60.
+
+*--reason* <text>::
+  Reason of the adjustment, recorded in the service audit logs. The reason is
+  also saved in the comment of the user or the account (see *comments*), after
+  a ` | ` separator when a comment is already defined, unless
+  *--no-save-comment* is given.
+
+*--no-save-comment*::
+  Do not save the reason in the comment of the user or the account.
+
+Notes:
+
+- `--user` and `--account` are mutually exclusive, one of them is required.
+- Unlimited quotas cannot be adjusted, set an absolute value first.
+- Adjustments that would make the quota negative are refused.
+- The user or the account must already be known in the database.
+
+Examples:
+
+....
+slurm-quota adjust quota --user alice --cpu --hours=+10
+slurm-quota adjust quota --account projX --gpu --minutes=-600 --reason "end of grant"
 ....
 
 === user-quota

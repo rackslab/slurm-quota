@@ -220,7 +220,21 @@ def set_account_comment_command(account: str, comment: Optional[str]) -> None:
     _set_comment_command("account", account, comment)
 
 
-def adjust_command(
+def _adjust_delta(
+    minutes: Optional[int], hours: Optional[int], seconds: Optional[int]
+) -> tuple[int, str]:
+    """Return the signed delta of adjust commands with its unit."""
+    if minutes is not None:
+        return minutes, MINUTES
+    if hours is not None:
+        return hours, HOURS
+    if seconds is not None:
+        return seconds, SECONDS
+    logger.error("adjust command requires --minutes, --hours or --seconds")
+    sys.exit(1)
+
+
+def adjust_consumption_command(
     username: str,
     account: str,
     cpu: bool,
@@ -237,15 +251,7 @@ def adjust_command(
     """
     try:
         resource = "cpu" if cpu else "gpu"
-        if minutes is not None:
-            delta, unit = minutes, MINUTES
-        elif hours is not None:
-            delta, unit = hours, HOURS
-        elif seconds is not None:
-            delta, unit = seconds, SECONDS
-        else:
-            logger.error("adjust command requires --minutes, --hours or --seconds")
-            sys.exit(1)
+        delta, unit = _adjust_delta(minutes, hours, seconds)
         delta_seconds = delta * UNIT_SECONDS[unit]
 
         api = _api_client_from_token()
@@ -278,7 +284,74 @@ def adjust_command(
     except ServiceUnreachableError as exc:
         _handle_unreachable_error(exc)
     except Exception as e:
-        logger.error(f"adjust command failed: {e}")
+        logger.error(f"adjust consumption command failed: {e}")
+        sys.exit(1)
+
+
+def adjust_quota_command(
+    username: Optional[str],
+    account: Optional[str],
+    cpu: bool,
+    gpu: bool,
+    minutes: Optional[int],
+    hours: Optional[int],
+    reason: Optional[str] = None,
+    seconds: Optional[int] = None,
+    append_reason: bool = True,
+) -> None:
+    """Adjust CPU/GPU quota of a user or an account by a signed delta via the
+    REST API.
+
+    Operator or admin role required.
+    """
+    try:
+        resource: Literal["cpu", "gpu"] = "cpu" if cpu else "gpu"
+        delta, unit = _adjust_delta(minutes, hours, seconds)
+        delta_seconds = delta * UNIT_SECONDS[unit]
+        if delta_seconds % 60:
+            logger.error("Quota delta must be a whole number of minutes.")
+            sys.exit(1)
+        delta_minutes = delta_seconds // 60
+
+        if username is not None:
+            entity: Literal["users", "accounts"] = "users"
+            name, label = username, "user"
+        elif account is not None:
+            entity, name, label = "accounts", account, "account"
+        else:
+            logger.error("adjust quota command requires --user or --account")
+            sys.exit(1)
+
+        api = _api_client_from_token()
+        new_quota = api.adjust_quota(
+            entity,
+            name,
+            resource,
+            delta_minutes,
+            reason=reason,
+            append_reason=append_reason,
+        )
+
+        # New quota is reported in hours when the delta is given in hours, in
+        # minutes otherwise.
+        quota_unit = HOURS if unit == HOURS else MINUTES
+        print(
+            f"Successfully adjusted {resource.upper()} quota for {label} {name}: "
+            f"{delta:+d} {unit} (new quota: "
+            f"{format_quota(new_quota, quota_unit)} {quota_unit})"
+        )
+
+    except ServiceHTTPError as exc:
+        _handle_api_error(
+            exc,
+            forbidden_message=(
+                "Access denied: operator or admin role required to adjust quotas"
+            ),
+        )
+    except ServiceUnreachableError as exc:
+        _handle_unreachable_error(exc)
+    except Exception as e:
+        logger.error(f"adjust quota command failed: {e}")
         sys.exit(1)
 
 

@@ -5,7 +5,12 @@ from __future__ import annotations
 import sqlite3
 from unittest.mock import patch
 
-from slurm_quota.database import grant_operator, set_account_comment
+from slurm_quota.database import (
+    grant_operator,
+    set_account_comment,
+    set_account_quota,
+    set_user_quota,
+)
 from tests.unit.serve.routes.base import ServeRoutesTestCase, app
 from tests.unit.serve.support import issue_test_app_token
 
@@ -307,6 +312,41 @@ class TestReasonAppendedToComments(ServeRoutesTestCase):
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(self._comments(), (None, None))
+
+    def test_quota_adjust_reason_appended_to_comment(self):
+        set_account_comment("hpc", "Project X")
+        set_account_quota("hpc", 100)
+        set_user_quota("bob", 100)
+        client = app.test_client()
+        resp = client.patch(
+            "/quotas/accounts/hpc/cpu",
+            headers=self._headers("alice"),
+            json={"delta_minutes": 50, "reason": "extension approved"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        resp = client.patch(
+            "/quotas/users/bob/cpu",
+            headers=self._headers("alice"),
+            json={"delta_minutes": 50, "reason": "thesis"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self._comments(), ("thesis", "Project X | extension approved"))
+
+    def test_quota_adjust_reason_not_appended_when_disabled(self):
+        set_account_comment("hpc", "Project X")
+        set_account_quota("hpc", 100)
+        client = app.test_client()
+        resp = client.patch(
+            "/quotas/accounts/hpc/cpu",
+            headers=self._headers("alice"),
+            json={
+                "delta_minutes": 50,
+                "reason": "extension approved",
+                "append_reason": False,
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self._comments()[1], "Project X")
 
     def _comment_dates(self) -> tuple:
         with self.db_connection() as conn:

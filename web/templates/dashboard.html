@@ -220,20 +220,53 @@
     <input type="hidden" name="name" value="">
     <input type="hidden" name="resource" value="">
     <h3 id="quota-dialog-title" class="edit-dialog-title">Set quota</h3>
-    <label class="quota-unlimited">
-      <input type="checkbox" name="unlimited">
-      Unlimited (∞)
-    </label>
-    <label class="edit-dialog-field">
-      Quota (minutes)
-      <input
-        type="number"
-        name="quota_minutes"
-        class="quota-input"
-        placeholder="minutes"
-        min="-1"
-      >
-    </label>
+    <p id="quota-dialog-current" class="edit-dialog-context"></p>
+    <div class="quota-mode">
+      <label class="edit-dialog-checkbox">
+        <input type="radio" name="mode" value="set" checked>
+        Set value
+      </label>
+      <label class="edit-dialog-checkbox">
+        <input type="radio" name="mode" value="delta">
+        Change by
+      </label>
+    </div>
+    <div class="quota-set-fields">
+      <label class="quota-unlimited">
+        <input type="checkbox" name="unlimited">
+        Unlimited (∞)
+      </label>
+      <label class="edit-dialog-field">
+        Quota (minutes)
+        <input
+          type="number"
+          name="quota_minutes"
+          class="quota-input"
+          placeholder="minutes"
+          min="-1"
+        >
+      </label>
+    </div>
+    <div class="quota-delta-fields" hidden>
+      <label class="edit-dialog-field">
+        Delta
+        <input
+          type="number"
+          name="delta"
+          class="quota-delta-input"
+          placeholder="e.g. 60 or -30"
+          title="Signed delta in the selected unit"
+        >
+      </label>
+      <label class="edit-dialog-field">
+        Delta unit
+        <select name="delta_unit" class="quota-delta-unit">
+          <option value="minutes"{% if display_unit != "hours" %} selected{% endif %}>Minutes</option>
+          <option value="hours"{% if display_unit == "hours" %} selected{% endif %}>Hours</option>
+        </select>
+      </label>
+      <p class="edit-dialog-context quota-delta-result"></p>
+    </div>
     <label class="edit-dialog-field">
       Reason (optional)
       <input type="text" name="reason" placeholder="Why is this quota being changed?">
@@ -244,7 +277,7 @@
     </label>
     <div class="edit-dialog-actions">
       <button type="button" data-dialog-close>Cancel</button>
-      <button type="submit">Set</button>
+      <button type="submit" class="quota-submit">Set</button>
     </div>
   </form>
 </dialog>
@@ -443,17 +476,70 @@
     if (quotaDialog) {
       var quotaForm = quotaDialog.querySelector(".quota-edit-form");
       var quotaTitle = document.getElementById("quota-dialog-title");
+      var quotaCurrent = document.getElementById("quota-dialog-current");
       var quotaToggle = quotaForm.querySelector('input[name="unlimited"]');
       var quotaInput = quotaForm.querySelector(".quota-input");
+      var quotaSetMode = quotaForm.querySelector('input[name="mode"][value="set"]');
+      var quotaDeltaMode = quotaForm.querySelector('input[name="mode"][value="delta"]');
+      var quotaSetFields = quotaForm.querySelector(".quota-set-fields");
+      var quotaDeltaFields = quotaForm.querySelector(".quota-delta-fields");
+      var quotaDeltaInput = quotaForm.querySelector(".quota-delta-input");
+      var quotaDeltaUnit = quotaForm.querySelector(".quota-delta-unit");
+      var quotaDeltaResult = quotaForm.querySelector(".quota-delta-result");
+      var quotaSubmit = quotaForm.querySelector(".quota-submit");
+      var quotaDefaultUnit = quotaDeltaUnit.value;
+      // Current quota of the edited row, in minutes (-1 when unlimited).
+      var currentQuotaMinutes = -1;
+      var UNIT_MINUTES = { minutes: 1, hours: 60 };
+
+      var formatMinutes = function (minutes, unit) {
+        if (unit === "hours") {
+          return (minutes / 60).toFixed(2) + " hours";
+        }
+        return minutes + " minutes";
+      };
 
       var syncQuotaInput = function () {
         quotaInput.disabled = quotaToggle.checked;
-        if (!quotaToggle.checked) {
+        if (!quotaToggle.checked && !quotaSetFields.hidden) {
           quotaInput.focus();
         }
       };
 
+      var syncQuotaDeltaResult = function () {
+        var delta = parseInt(quotaDeltaInput.value, 10);
+        if (isNaN(delta)) {
+          quotaDeltaResult.textContent = "";
+          return;
+        }
+        var unit = quotaDeltaUnit.value;
+        var result = currentQuotaMinutes + delta * UNIT_MINUTES[unit];
+        quotaDeltaResult.textContent = result < 0
+          ? "Resulting quota would be negative."
+          : "Resulting quota: " + formatMinutes(result, unit);
+      };
+
+      var syncQuotaMode = function () {
+        var deltaMode = quotaDeltaMode.checked;
+        quotaSetFields.hidden = deltaMode;
+        quotaDeltaFields.hidden = !deltaMode;
+        quotaToggle.disabled = deltaMode;
+        quotaInput.disabled = deltaMode || quotaToggle.checked;
+        quotaDeltaInput.disabled = !deltaMode;
+        quotaDeltaUnit.disabled = !deltaMode;
+        quotaDeltaInput.required = deltaMode;
+        quotaSubmit.textContent = deltaMode ? "Adjust" : "Set";
+        if (deltaMode) {
+          syncQuotaDeltaResult();
+          quotaDeltaInput.focus();
+        }
+      };
+
       quotaToggle.addEventListener("change", syncQuotaInput);
+      quotaSetMode.addEventListener("change", syncQuotaMode);
+      quotaDeltaMode.addEventListener("change", syncQuotaMode);
+      quotaDeltaInput.addEventListener("input", syncQuotaDeltaResult);
+      quotaDeltaUnit.addEventListener("change", syncQuotaDeltaResult);
 
       document.querySelectorAll('.stat-edit-btn[data-edit="quota"]').forEach(function (btn) {
         btn.addEventListener("click", function () {
@@ -472,8 +558,18 @@
             "Set " + resourceLabel + " quota for " + targetLabel + " " + name;
 
           var unlimited = quotaMinutes < 0;
+          currentQuotaMinutes = quotaMinutes;
+          quotaCurrent.textContent = unlimited
+            ? "Current quota: unlimited (∞)"
+            : "Current quota: " + formatMinutes(quotaMinutes, quotaDefaultUnit);
           quotaToggle.checked = unlimited;
           quotaInput.value = unlimited ? "" : String(quotaMinutes);
+          // A delta cannot be applied to an unlimited quota.
+          quotaSetMode.checked = true;
+          quotaDeltaMode.disabled = unlimited;
+          quotaDeltaInput.value = "";
+          quotaDeltaUnit.value = quotaDefaultUnit;
+          syncQuotaMode();
           syncQuotaInput();
           quotaDialog.showModal();
         });

@@ -1,8 +1,11 @@
-= Consumption adjustment (ADJUST)
+= Consumption and quota adjustments (ADJUST)
 
 Operators and admins adjust the CPU or GPU time consumed by a user on an account, for example to refund a job that
 failed because of the cluster. The adjustment changes both the user and the account totals. Consumption never becomes
 negative.
+
+Operators and admins also increase or decrease the CPU or GPU quota of a user or an account by a signed delta, instead
+of setting an absolute value. Unlimited quotas cannot be adjusted, and quotas never become negative.
 
 // tag::FT-ADJUST-001[]
 [[FT-ADJUST-001]]
@@ -18,10 +21,10 @@ Steps::
 +
 [source,console,subs=attributes+]
 ----
-$ slurm-quota adjust --user {user_a} --account {account_a} --cpu --minutes=+30
-$ slurm-quota adjust --user {user_a} --account {account_a} --cpu --hours=+2
-$ slurm-quota adjust --user {user_a} --account {account_a} --cpu --seconds=-45
-$ slurm-quota adjust --user {user_a} --account {account_a} --gpu --minutes=+10
+$ slurm-quota adjust consumption --user {user_a} --account {account_a} --cpu --minutes=+30
+$ slurm-quota adjust consumption --user {user_a} --account {account_a} --cpu --hours=+2
+$ slurm-quota adjust consumption --user {user_a} --account {account_a} --cpu --seconds=-45
+$ slurm-quota adjust consumption --user {user_a} --account {account_a} --gpu --minutes=+10
 $ slurm-quota stats --user {user_a} --seconds
 ----
 Expected results::
@@ -42,7 +45,7 @@ Objective:: Removing more time than consumed leaves a consumption of zero.
 Prerequisites::
 * <<FT-ADJUST-001>> passed.
 Steps::
-. As `{admin_user}`, run `slurm-quota adjust --user {user_a} --account {account_a} --cpu --hours=-100`.
+. As `{admin_user}`, run `slurm-quota adjust consumption --user {user_a} --account {account_a} --cpu --hours=-100`.
 Expected results::
 * The command reports a new total of `0 minutes`.
 * `{user_a}` and `{account_a}` have no CPU consumption.
@@ -62,14 +65,15 @@ Steps::
 +
 [source,console,subs=attributes+]
 ----
-$ slurm-quota adjust --user {user_a} --account {account_a} --cpu --minutes=30
-$ slurm-quota adjust --user {user_a} --cpu --minutes=+30
-$ slurm-quota adjust --user {user_a} --account {account_a} --minutes=+30
-$ slurm-quota adjust --user {user_a} --account {account_a} --cpu --minutes=+30 --hours=+1
+$ slurm-quota adjust consumption --user {user_a} --account {account_a} --cpu --minutes=30
+$ slurm-quota adjust consumption --user {user_a} --cpu --minutes=+30
+$ slurm-quota adjust consumption --user {user_a} --account {account_a} --minutes=+30
+$ slurm-quota adjust consumption --user {user_a} --account {account_a} --cpu --minutes=+30 --hours=+1
 ----
 Expected results::
 * All commands fail with a non-zero exit code and an error message, and no consumption changes.
 // end::FT-ADJUST-003[]
+
 
 // tag::FT-ADJUST-004[]
 [[FT-ADJUST-004]]
@@ -81,9 +85,9 @@ Objective:: Adjusted consumption is taken into account by the submission control
 Prerequisites::
 * `{user_a}` CPU quota is 100 minutes, with no consumption nor preallocation.
 Steps::
-. As `{admin_user}`, run `slurm-quota adjust --user {user_a} --account {account_a} --cpu --minutes=+90`.
+. As `{admin_user}`, run `slurm-quota adjust consumption --user {user_a} --account {account_a} --cpu --minutes=+90`.
 . As `{user_a}`, submit a held job requesting 20 CPU minutes on `{account_a}`.
-. As `{admin_user}`, run `slurm-quota adjust --user {user_a} --account {account_a} --cpu --minutes=-90`.
+. As `{admin_user}`, run `slurm-quota adjust consumption --user {user_a} --account {account_a} --cpu --minutes=-90`.
 . As `{user_a}`, submit the same job again, then cancel it.
 Expected results::
 * The first submission is refused with message
@@ -106,8 +110,8 @@ Steps::
 +
 [source,console,subs=attributes+]
 ----
-$ slurm-quota adjust --user {user_a} --account {account_a} --cpu --minutes=+5 --reason "refund node failure"
-$ slurm-quota adjust --user {user_a} --account {account_a} --cpu --minutes=-5 --reason "hidden" --no-save-comment
+$ slurm-quota adjust consumption --user {user_a} --account {account_a} --cpu --minutes=+5 --reason "refund node failure"
+$ slurm-quota adjust consumption --user {user_a} --account {account_a} --cpu --minutes=-5 --reason "hidden" --no-save-comment
 $ slurm-quota stats --user {user_a} --comments
 ----
 Expected results::
@@ -157,3 +161,120 @@ $ curl -s -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: applicati
 Expected results::
 * The response is `{"total_consumed_seconds": 120}`.
 // end::FT-ADJUST-007[]
+
+// tag::FT-ADJUST-008[]
+[[FT-ADJUST-008]]
+== FT-ADJUST-008 — Adjust quotas by a delta
+
+Feature:: Quota adjustment
+Interface:: CLI
+Objective:: Operators and admins can increase and decrease CPU and GPU quotas of users and accounts by a signed delta
+in minutes, hours or seconds.
+Prerequisites::
+* Set quota: `{user_a}` CPU 600 minutes, `{account_a}` GPU 100 minutes. `{user_a}` and `{account_a}` have no comment.
+Steps::
+. As `{admin_user}`, run:
++
+[source,console,subs=attributes+]
+----
+$ slurm-quota adjust quota --user {user_a} --cpu --minutes=+60
+$ slurm-quota adjust quota --user {user_a} --cpu --hours=-2
+$ slurm-quota adjust quota --account {account_a} --gpu --seconds=+600 --reason "grant extension"
+$ slurm-quota stats --account {account_a} --comments
+----
+Expected results::
+* The commands print `Successfully adjusted CPU quota for user {user_a}: +60 minutes (new quota: 660 minutes)`,
+`Successfully adjusted CPU quota for user {user_a}: -2 hours (new quota: 9.00 hours)` and
+`Successfully adjusted GPU quota for account {account_a}: +600 seconds (new quota: 110 minutes)`.
+* `{user_a}` has a CPU quota of 540 minutes, `{account_a}` a GPU quota of 110 minutes.
+* The comment of `{account_a}` is `grant extension`, and the service logs record the adjustments with their deltas.
+// end::FT-ADJUST-008[]
+
+// tag::FT-ADJUST-009[]
+[[FT-ADJUST-009]]
+== FT-ADJUST-009 — Invalid quota adjustments are refused
+
+Feature:: Quota adjustment
+Interface:: CLI
+Objective:: Unlimited quotas cannot be adjusted, quotas never become negative and deltas are whole minutes.
+Prerequisites::
+* Set quota: `{user_a}` CPU unlimited, `{account_a}` CPU 30 minutes.
+Steps::
+. As `{admin_user}`, run:
++
+[source,console,subs=attributes+]
+----
+$ slurm-quota adjust quota --user {user_a} --cpu --minutes=+60
+$ slurm-quota adjust quota --account {account_a} --cpu --minutes=-31
+$ slurm-quota adjust quota --account {account_a} --cpu --seconds=+90
+$ slurm-quota adjust quota --user {user_a} --account {account_a} --cpu --minutes=+1
+$ slurm-quota adjust quota --account {account_a} --cpu --minutes=10
+----
+Expected results::
+* All commands fail with a non-zero exit code and an error message: the first one reports that the CPU quota of
+`{user_a}` is unlimited, the second one that the CPU quota of `{account_a}` would become negative.
+* `{user_a}` CPU quota is still unlimited, `{account_a}` CPU quota is still 30 minutes.
+// end::FT-ADJUST-009[]
+
+// tag::FT-ADJUST-010[]
+[[FT-ADJUST-010]]
+== FT-ADJUST-010 — Adjust quotas in the dashboard
+
+Feature:: Quota adjustment
+Interface:: Web dashboard
+Objective:: Operators and admins can change quotas by a delta in the dashboard, and see the resulting quota before
+submission.
+Prerequisites::
+* Set quota: `{user_a}` CPU 600 minutes, `{account_a}` CPU unlimited. `{user_a}` has no comment.
+Steps::
+. Sign in the dashboard as `{admin_user}`.
+. On the row of `{user_a}`, click *Edit* in the CPU quota cell, select *Change by*, enter `2` in *Delta*, select
+*Hours* in *Delta unit*, enter reason `web extension`, and click *Adjust*.
+. On the row of `{account_a}`, click *Edit* in the CPU quota cell.
+Expected results::
+* Before submission, the dialog shows `Resulting quota: 12.00 hours`.
+* After submission, the dashboard reports `Quota adjusted for {user_a} by +2 hours (new quota: 720 minutes).`, the
+CPU quota of `{user_a}` is 720 minutes and its comment is `web extension`.
+* For `{account_a}`, *Change by* is disabled, as its CPU quota is unlimited.
+// end::FT-ADJUST-010[]
+
+// tag::FT-ADJUST-011[]
+[[FT-ADJUST-011]]
+== FT-ADJUST-011 — Adjust quotas with the REST API
+
+Feature:: Quota adjustment
+Interface:: REST API
+Objective:: Quotas can be adjusted by a delta with the REST API, which returns the new quota.
+Prerequisites::
+* `TOKEN` holds a token of `{admin_user}`. Set quota: `{user_a}` CPU 600 minutes.
+Steps::
+. Run:
++
+[source,console,subs=attributes+]
+----
+$ curl -s -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+    -d '{"delta_minutes": 150}' {api_url}quotas/users/{user_a}/cpu
+$ curl -s -o /dev/null -w '%\{http_code}\n' -X PATCH -H "Authorization: Bearer $TOKEN" \
+    -H 'Content-Type: application/json' -d '{"delta_minutes": -1000}' {api_url}quotas/users/{user_a}/cpu
+----
+Expected results::
+* The first response is `{"quota_minutes": 750}`.
+* The second request returns HTTP status `400`, and the quota is still 750 minutes.
+// end::FT-ADJUST-011[]
+
+// tag::FT-ADJUST-012[]
+[[FT-ADJUST-012]]
+== FT-ADJUST-012 — Concurrent quota adjustments are not lost
+
+Feature:: Quota adjustment
+Interface:: REST API
+Objective:: Deltas sent concurrently are all applied.
+Prerequisites::
+* Set quota: `{user_a}` CPU 1000 minutes.
+Steps::
+. As `{admin_user}`, run `slurm-quota adjust quota --user {user_a} --cpu --minutes=+10` 20 times in parallel, for
+example with `seq 20 | xargs -P 20 -I{} slurm-quota adjust quota --user {user_a} --cpu --minutes=+10`.
+Expected results::
+* All commands succeed.
+* `{user_a}` has a CPU quota of 1200 minutes.
+// end::FT-ADJUST-012[]

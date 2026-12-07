@@ -21,8 +21,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
     new `--breakdown` and `--no-breakdown` options.
   - Expandable user and account rows in web dashboard, with buttons to adjust the consumption of a user on an account
     for admins and operators.
+- Quotas are adjusted by a signed delta instead of an absolute value (#156):
+  - `PATCH /quotas/<users|accounts>/<name>/<cpu|gpu>` REST API route, with `delta_minutes`, applied atomically by the
+    service. It refuses to adjust unlimited quotas or to make quotas negative, and responds with the new
+    `quota_minutes`.
+  - `slurm-quota adjust quota` subcommand.
+  - Delta field in web dashboard quota edit dialog, with the resulting quota shown before submission.
 - Seconds unit:
-  - `slurm-quota stats --seconds` and `slurm-quota adjust --seconds` options.
+  - `slurm-quota stats --seconds` and `slurm-quota adjust consumption --seconds` options.
   - Seconds unit in web dashboard and delta unit selector in consumption adjustment dialog.
 - `slurm-quota-sync` command, run by `slurm-quota-sync.timer` systemd timer every 5 minutes, to cache Slurm user/account
   associations in the database. Added and removed associations are logged.
@@ -62,6 +68,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Consumption is adjusted for a user on an account with `PATCH /consumption/<username>/<account>/<resource>` REST API
   route, with `delta_seconds` instead of `delta_minutes`, and responds with `total_consumed_seconds`.
   `slurm-quota adjust` requires both `--user` and `--account` (#110).
+- **Breaking:** `slurm-quota adjust` is split into `adjust consumption` and `adjust quota` subcommands. Consumption is
+  adjusted with `slurm-quota adjust consumption`, `slurm-quota adjust` without subcommand fails (#156).
 - `GET /stats` reads Slurm associations from the database cache instead of querying `sacctmgr` on each request.
 - `slurm-quota-prune --user` filter requires `--preallocs` or `--users` selector and `--account` filter requires
   `--preallocs` or `--accounts` selector. Previously, with another selector, `--all` or without selector, the filter was

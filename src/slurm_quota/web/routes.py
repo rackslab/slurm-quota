@@ -537,9 +537,16 @@ def quotas_post() -> Any:
     resource = (request.form.get("resource") or "").strip()
     unlimited = request.form.get("unlimited") == "on"
     quota_raw = (request.form.get("quota_minutes") or "").strip()
+    mode = (request.form.get("mode") or "set").strip()
 
     if not name or target not in ("user", "account") or resource not in ("cpu", "gpu"):
         flash("Invalid quota target or resource.", "error")
+        return redirect(url_for("dashboard"))
+
+    if mode == "delta":
+        return _adjust_quota(target, name, resource)
+    if mode != "set":
+        flash("Invalid quota modification mode.", "error")
         return redirect(url_for("dashboard"))
 
     if unlimited:
@@ -581,6 +588,46 @@ def quotas_post() -> Any:
         flash(_api_error_text("Failed to update quota", exc), "error")
     except ServiceUnreachableError as exc:
         flash(f"Failed to update quota: {exc}", "error")
+
+    return redirect(url_for("dashboard"))
+
+
+def _adjust_quota(target: str, name: str, resource: str) -> Any:
+    """Adjust the quota of a user or an account by the signed delta of the
+    quota edit form."""
+    delta_raw = (request.form.get("delta") or "").strip()
+    delta_unit = (request.form.get("delta_unit") or MINUTES).strip().lower()
+
+    try:
+        delta = int(delta_raw)
+    except ValueError:
+        flash("Invalid quota delta.", "error")
+        return redirect(url_for("dashboard"))
+
+    if delta_unit not in (MINUTES, HOURS):
+        flash("Invalid quota delta unit.", "error")
+        return redirect(url_for("dashboard"))
+
+    try:
+        quota_minutes = api_client().adjust_quota(
+            "users" if target == "user" else "accounts",
+            name,
+            "cpu" if resource == "cpu" else "gpu",
+            delta * UNIT_SECONDS[delta_unit] // 60,
+            reason=_optional_form_reason(),
+            append_reason=_form_append_reason(),
+        )
+        flash(
+            f"Quota adjusted for {name} by {delta:+d} {delta_unit} "
+            f"(new quota: {quota_minutes} minutes).",
+            "success",
+        )
+    except ServiceHTTPError as exc:
+        if exc.status in (401, 403):
+            return _session_expired(exc)
+        flash(_api_error_text("Failed to adjust quota", exc), "error")
+    except ServiceUnreachableError as exc:
+        flash(f"Failed to adjust quota: {exc}", "error")
 
     return redirect(url_for("dashboard"))
 

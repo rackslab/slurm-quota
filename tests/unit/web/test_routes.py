@@ -847,6 +847,104 @@ class TestQuotasRoutes(SlurmQuotaTestCase):
             None, "hpc", show_all=True, include_breakdown=True
         )
 
+    def _post_quota(self, m_client, data):
+        m_client.return_value.stats.return_value = stats_rows()
+        client = web_app().test_client()
+        dashboard = client.get("/")
+        csrf = extract_csrf(dashboard.get_data(as_text=True))
+        return client.post(
+            "/quotas",
+            data={"_csrf": csrf, "target": "user", "name": "alice", **data},
+            follow_redirects=True,
+        )
+
+    def test_quotas_post_delta_in_minutes(self):
+        with auth_disabled(), patch("slurm_quota.web.routes.api_client") as m_client:
+            m_client.return_value.adjust_quota.return_value = 660
+            resp = self._post_quota(
+                m_client,
+                {
+                    "resource": "cpu",
+                    "mode": "delta",
+                    "delta": "60",
+                    "delta_unit": "minutes",
+                    "reason": "extension",
+                    "append_reason": "on",
+                },
+            )
+        m_client.return_value.adjust_quota.assert_called_once_with(
+            "users", "alice", "cpu", 60, reason="extension", append_reason=True
+        )
+        m_client.return_value.set_user_cpu_quota.assert_not_called()
+        self.assertIn(
+            "Quota adjusted for alice by +60 minutes (new quota: 660 minutes).",
+            resp.get_data(as_text=True),
+        )
+
+    def test_quotas_post_delta_in_hours_for_account(self):
+        with auth_disabled(), patch("slurm_quota.web.routes.api_client") as m_client:
+            m_client.return_value.adjust_quota.return_value = 0
+            self._post_quota(
+                m_client,
+                {
+                    "target": "account",
+                    "name": "hpc",
+                    "resource": "gpu",
+                    "mode": "delta",
+                    "delta": "-2",
+                    "delta_unit": "hours",
+                },
+            )
+        m_client.return_value.adjust_quota.assert_called_once_with(
+            "accounts", "hpc", "gpu", -120, reason=None, append_reason=False
+        )
+
+    def test_quotas_post_rejects_invalid_delta(self):
+        for data, message in (
+            ({"delta": "abc"}, "Invalid quota delta."),
+            ({"delta": "", "delta_unit": "minutes"}, "Invalid quota delta."),
+            ({"delta": "1", "delta_unit": "seconds"}, "Invalid quota delta unit."),
+        ):
+            with (
+                self.subTest(data=data),
+                auth_disabled(),
+                patch("slurm_quota.web.routes.api_client") as m_client,
+            ):
+                resp = self._post_quota(
+                    m_client, {"resource": "cpu", "mode": "delta", **data}
+                )
+                m_client.return_value.adjust_quota.assert_not_called()
+                self.assertIn(message, resp.get_data(as_text=True))
+
+    def test_quotas_post_rejects_invalid_mode(self):
+        with auth_disabled(), patch("slurm_quota.web.routes.api_client") as m_client:
+            resp = self._post_quota(
+                m_client, {"resource": "cpu", "mode": "other", "quota_minutes": "1"}
+            )
+        m_client.return_value.set_user_cpu_quota.assert_not_called()
+        self.assertIn("Invalid quota modification mode.", resp.get_data(as_text=True))
+
+    def test_quotas_post_delta_api_error_shows_message(self):
+        with auth_disabled(), patch("slurm_quota.web.routes.api_client") as m_client:
+            m_client.return_value.adjust_quota.side_effect = ServiceHTTPError(
+                400, message="CPU quota of user alice is unlimited"
+            )
+            resp = self._post_quota(
+                m_client, {"resource": "cpu", "mode": "delta", "delta": "10"}
+            )
+        self.assertIn(
+            "Failed to adjust quota: HTTP 400: CPU quota of user alice is unlimited",
+            resp.get_data(as_text=True),
+        )
+
+    def test_dashboard_quota_dialog_has_delta_mode(self):
+        with auth_disabled(), patch("slurm_quota.web.routes.api_client") as m_client:
+            m_client.return_value.stats.return_value = stats_rows()
+            body = web_app().test_client().get("/?unit=hours").get_data(as_text=True)
+        self.assertIn('name="mode" value="delta"', body)
+        self.assertIn('class="quota-delta-input"', body)
+        self.assertIn('<option value="hours" selected>Hours</option>', body)
+
     def test_quotas_post_unlimited_sets_minus_one(self):
         with auth_disabled(), patch("slurm_quota.web.routes.api_client") as m_client:
             m_client.return_value.stats.return_value = stats_rows()

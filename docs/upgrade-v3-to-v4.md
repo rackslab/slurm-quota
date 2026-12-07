@@ -31,7 +31,9 @@ For new installations, follow the main [Installation](../README.md#installation)
 
 - Consumption adjustments target a user/account pair:
 
-  - `slurm-quota adjust` requires both `--user` and `--account`.
+  - Consumption is adjusted with the `slurm-quota adjust consumption` subcommand, which requires both `--user` and
+    `--account`. `slurm-quota adjust` without subcommand fails, the new `slurm-quota adjust quota` subcommand changes
+    quotas by a delta.
   - The REST API endpoint is `PATCH /consumption/<username>/<account>/<resource>`, replacing
     `PATCH /consumption/<user|account>/<name>/<resource>`.
   - The web dashboard consumption dialog asks for the other side of the pair.
@@ -354,8 +356,8 @@ SLURM_QUOTA_DB=/tmp/slurm-quota-copy.db slurm-quota-reallocate --starttime 2025-
   Users whose legacy consumption does not exceed their consumption in Slurm accounting, or without consumption in Slurm
   accounting in the period, are not corrected, with a warning. Restrict corrections to some users with
   `--correct-users=alice,bob`. Without the option, the number of users it would correct is reported at the end of the
-  dry-run. Legacy consumption can also be corrected manually before the reallocation, with `slurm-quota adjust` on the
-  `(unattributed)` pair of the user or of the account.
+  dry-run. Legacy consumption can also be corrected manually before the reallocation, with
+  `slurm-quota adjust consumption` on the `(unattributed)` pair of the user or of the account.
 
 - Users and accounts without jobs in the selected period get their pairs from Slurm associations (`sacctmgr`). Users and
   accounts without jobs nor association, for example users removed from Slurm, cannot be reallocated: their consumption
@@ -375,10 +377,10 @@ SLURM_QUOTA_DB=/tmp/slurm-quota-copy.db slurm-quota-reallocate --starttime 2025-
 
 ## 6. Update scripts using consumption adjustments
 
-Scripts calling `slurm-quota adjust` or the `/consumption` REST API endpoint must target a user/account pair, for
-example:
+Scripts calling `slurm-quota adjust` or the `/consumption` REST API endpoint must target a user/account pair. Scripts
+calling `slurm-quota adjust` must also use the `consumption` subcommand, for example:
 
 ```diff
 - slurm-quota adjust --user alice --cpu --minutes=+30
-+ slurm-quota adjust --user alice --account hpc --cpu --minutes=+30
++ slurm-quota adjust consumption --user alice --account hpc --cpu --minutes=+30
 ```

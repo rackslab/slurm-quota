@@ -615,6 +615,7 @@ th {
 }
 
 .quota-edit-form .quota-input,
+.quota-edit-form .quota-delta-input,
 .comment-edit-form .comment-input,
 .consumption-edit-form .consumption-delta-input {
   width: 100%;
@@ -775,4 +776,22 @@ th {
   padding: 0.35rem 0.5rem;
   font-family: monospace;
   font-size: 0.85rem;
+}
+
+.quota-edit-form .quota-mode {
+  display: flex;
+  gap: 1rem;
+}
+
+.quota-edit-form .quota-set-fields,
+.quota-edit-form .quota-delta-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.quota-edit-form .quota-set-fields[hidden],
+.quota-edit-form .quota-delta-fields[hidden] {
+  display: none;
 }
