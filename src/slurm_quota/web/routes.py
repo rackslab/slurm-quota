@@ -418,10 +418,13 @@ def roles_manager_accounts_post() -> Any:
 def _render_tokens(role: str, new_token: dict[str, Any] | None = None) -> Any:
     tokens: list[dict[str, Any]] = []
     # Admins list the application tokens of all users, optionally filtered by
-    # username, other roles list their own tokens.
-    all_users = role == "admin"
+    # username, unless disabled on the service. Other roles list their own
+    # tokens.
+    all_users = False
     selected_username = (request.args.get("username") or "").strip()
     try:
+        if role == "admin":
+            all_users = bool(api_client().me().get("admins_manage_tokens", True))
         if not all_users:
             tokens = api_client().list_app_tokens()
         elif selected_username:

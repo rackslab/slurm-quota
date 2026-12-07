@@ -247,6 +247,70 @@ class TestListTokensRoute(TokensTestCase):
         )
 
 
+class TestAdminsManageTokensDisabled(TokensTestCase):
+    def setUp(self):
+        super().setUp()
+        content = self._site_ini.read_text(encoding="utf-8")
+        self._site_ini.write_text(
+            content.replace(
+                "[authorization]\n", "[authorization]\nadmins_manage_tokens=no\n"
+            ),
+            encoding="utf-8",
+        )
+        app.setup(serve_conf_defs(), self._site_ini)
+
+    def test_me_reports_setting(self):
+        client = app.test_client()
+        resp = client.get("/me", headers=self._headers("alice"))
+        self.assertFalse(json.loads(resp.data)["admins_manage_tokens"])
+
+    def test_admin_cannot_list_tokens_of_other_users(self):
+        for query in ("all=1", "username=bob"):
+            with self.subTest(query=query):
+                self._request_expecting_abort(
+                    "GET",
+                    f"/tokens?{query}",
+                    403,
+                    description="Management of tokens of other users is disabled",
+                    headers=self._headers("alice"),
+                )
+
+    def test_non_admin_error_unchanged(self):
+        self._request_expecting_abort(
+            "GET",
+            "/tokens?all=1",
+            403,
+            description="Not allowed to view tokens of other users",
+            headers=self._headers("bob"),
+        )
+
+    def test_admin_cannot_revoke_token_of_other_user(self):
+        _, token_id = self._app_headers("bob", ["stats:read:own"])
+        self._request_expecting_abort(
+            "DELETE",
+            f"/tokens/{token_id}",
+            404,
+            description="Token not found",
+            headers=self._headers("alice"),
+        )
+        with self.db_connection() as conn:
+            token = get_app_token(conn, token_id)
+        assert token is not None
+        self.assertIsNone(token["revoked_at"])
+
+    def test_admin_manages_own_tokens(self):
+        self._create("bob", name="other", scopes=["stats:read:own"])
+        resp = self._create("alice", name="mine", scopes=["stats:read:own"])
+        token_id = json.loads(resp.data)["id"]
+        client = app.test_client()
+        resp = client.get("/tokens", headers=self._headers("alice"))
+        self.assertEqual(resp.status_code, 200)
+        names = [token["name"] for token in json.loads(resp.data)["tokens"]]
+        self.assertEqual(names, ["mine"])
+        resp = client.delete(f"/tokens/{token_id}", headers=self._headers("alice"))
+        self.assertEqual(resp.status_code, 204)
+
+
 class TestRevokeTokenRoute(TokensTestCase):
     def test_owner_revokes_token(self):
         headers, token_id = self._app_headers("bob", ["stats:read:own"])

@@ -106,15 +106,18 @@ List application tokens of the current user, with their identifier, name,
 scopes, creation and expiration dates, and status (active, expired or revoked).
 
 *--user* <username>::
-  List application tokens of this user (admin only).
+  List application tokens of this user (admin only, unless disabled on the
+  service with `authorization.admins_manage_tokens`).
 
 *--all*::
-  List application tokens of all users (admin only).
+  List application tokens of all users (admin only, unless disabled on the
+  service with `authorization.admins_manage_tokens`).
 
 *slurm-quota token revoke* <id>
 
 Revoke an application token by its identifier. Users can revoke their own
-tokens, admins can revoke any token.
+tokens, admins can revoke any token unless disabled on the service with
+`authorization.admins_manage_tokens`.
 
 Examples:
 

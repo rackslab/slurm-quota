@@ -1495,6 +1495,11 @@ class TestTokensRoutes(SlurmQuotaTestCase):
 
     def test_tokens_admin_lists_tokens_of_all_users(self):
         with auth_disabled(), patch("slurm_quota.web.routes.api_client") as m_client:
+            m_client.return_value.me.return_value = {
+                "username": "alice",
+                "role": "admin",
+                "admins_manage_tokens": True,
+            }
             m_client.return_value.list_app_tokens.return_value = _app_tokens()
             client = web_app().test_client()
             resp = client.get("/tokens")
@@ -1505,6 +1510,34 @@ class TestTokensRoutes(SlurmQuotaTestCase):
         self.assertIn('<input type="text" name="username" value=""', body)
         self.assertIn('name="owner" value="bob"', body)
         m_client.return_value.list_app_tokens.assert_called_once_with(show_all=True)
+
+    def test_tokens_admin_lists_own_tokens_when_disabled(self):
+        with auth_disabled(), patch("slurm_quota.web.routes.api_client") as m_client:
+            m_client.return_value.me.return_value = {
+                "username": "alice",
+                "role": "admin",
+                "admins_manage_tokens": False,
+            }
+            m_client.return_value.list_app_tokens.return_value = _app_tokens()
+            client = web_app().test_client()
+            resp = client.get("/tokens?username=bob")
+        self.assertEqual(resp.status_code, 200)
+        body = resp.get_data(as_text=True)
+        self.assertNotIn('<th class="col-name">User</th>', body)
+        self.assertNotIn('name="username"', body)
+        self.assertNotIn('name="owner"', body)
+        m_client.return_value.list_app_tokens.assert_called_once_with()
+
+    def test_tokens_operator_does_not_query_me(self):
+        with (
+            auth_disabled(),
+            patch("slurm_quota.web.routes.current_role", return_value="operator"),
+            patch("slurm_quota.web.routes.api_client") as m_client,
+        ):
+            m_client.return_value.list_app_tokens.return_value = []
+            client = web_app().test_client()
+            client.get("/tokens")
+        m_client.return_value.me.assert_not_called()
 
     def test_tokens_admin_filters_tokens_by_username(self):
         with auth_disabled(), patch("slurm_quota.web.routes.api_client") as m_client:

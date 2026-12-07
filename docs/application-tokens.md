@@ -87,15 +87,27 @@ Revoke a token with its identifier, it is refused immediately with HTTP 401 `Tok
 slurm-quota token revoke 3f2a9c4e8b7d41c6a0e5d9b8c7f6e5d4
 ```
 
-Admins can list the application tokens of a user with `--user`, or of all users with `--all`, and revoke any token.
+Admins can list the application tokens of a user with `--user`, or of all users with `--all`, and revoke any token. This
+can be disabled in the `[authorization]` section of `serve.ini`:
+
+```ini
+[authorization]
+admins_manage_tokens=false
+```
+
+Admins then manage their own application tokens only, as other users, in the REST API, the CLI and the web dashboard.
 
 ## REST API
 
-| Route                 | Purpose                                                         |
-| --------------------- | --------------------------------------------------------------- |
-| `POST /tokens`        | Create an application token                                     |
-| `GET /tokens`         | List own application tokens (`username` or `all` for **admin**) |
-| `DELETE /tokens/<id>` | Revoke an application token (owner or **admin**)                |
+| Route                 | Purpose                                                                     |
+| --------------------- | --------------------------------------------------------------------------- |
+| `POST /tokens`        | Create an application token                                                 |
+| `GET /tokens`         | List own application tokens (`username` or `all` for **admin**<sup>1</sup>) |
+| `DELETE /tokens/<id>` | Revoke an application token (owner or **admin**<sup>1</sup>)                |
+
+<sup>1</sup> Unless `admins_manage_tokens` is disabled. `GET /tokens` then returns 403 with `username` or `all`, and
+`DELETE /tokens/<id>` returns 404 for tokens of other users. `GET /me` reports the setting to admins in the
+`admins_manage_tokens` field.
 
 These routes require a user token. For example:
 

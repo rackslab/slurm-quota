@@ -335,3 +335,29 @@ Expected results::
 * The dashboard shows the statistics of all users and accounts, without login page nor *Sign out* button.
 * After the removal of the service token, the dashboard shows the login page again.
 // end::FT-AUTH-014[]
+
+// tag::FT-AUTH-015[]
+[[FT-AUTH-015]]
+== FT-AUTH-015 — Admins management of application tokens of other users disabled
+
+Feature:: Application tokens
+Interface:: CLI, Web dashboard
+Objective:: With `authorization.admins_manage_tokens=false`, admins manage their own application tokens only.
+Prerequisites::
+* `{user_a}` has an active application token `disabled-admin`, created with
+`slurm-quota token create disabled-admin --scope stats:read:own`.
+* The REST API is configured with `authorization.admins_manage_tokens=false` and restarted
+(`systemctl restart slurm-quota.socket`).
+Steps::
+. As `{admin_user}`, run `slurm-quota token list --all` and `slurm-quota token list --user {user_a}`.
+. As `{admin_user}`, run `slurm-quota token revoke <id>` with the identifier of `disabled-admin`.
+. As `{admin_user}`, create a token `own` with `slurm-quota token create own --scope stats:read:own`, run
+`slurm-quota token list`, then revoke `own`.
+. Sign in the dashboard as `{admin_user}`, and open *API tokens*.
+. Remove `authorization.admins_manage_tokens` and restart the REST API.
+Expected results::
+* Both `token list` commands fail with `Access denied: Management of tokens of other users is disabled`.
+* `token revoke` fails as the token is not found, and `disabled-admin` is still `active` for `{user_a}`.
+* `{admin_user}` creates, lists and revokes the token `own`.
+* The page of `{admin_user}` lists their own tokens only, without *User* column nor *Username* filter.
+// end::FT-AUTH-015[]

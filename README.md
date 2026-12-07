@@ -540,7 +540,8 @@ options (`bind_dn`, `restricted_groups`, TLS to the directory, and so on) are do
 `/usr/share/slurm-quota/conf/serve.yml`.
 
 List bootstrap admin usernames under `[authorization] admins`. These users can list all roles and grant or revoke
-manager access.
+manager access. They can also list and revoke application tokens of all users, unless `admins_manage_tokens=false` is
+set in `[authorization]`.
 
 Restart the API service after changing `serve.ini`:
 

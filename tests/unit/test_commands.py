@@ -24,6 +24,7 @@ from slurm_quota.commands import (
     set_user_comment_command,
     show_user_stats,
     token_command,
+    token_list_command,
 )
 from slurm_quota.token import ClientToken, TokenPayload
 from tests.test_support import SlurmQuotaTestCase, local_timezone
@@ -572,6 +573,28 @@ class TestCommentCommands(SlurmQuotaTestCase):
             [
                 "ERROR:slurm_quota:Access denied: operator or admin role required "
                 "to set comments"
+            ],
+        )
+
+
+class TestTokenListCommand(SlurmQuotaTestCase):
+    def test_reports_disabled_management_of_other_users(self):
+        with (
+            patch("slurm_quota.commands.ClientToken.load_value", return_value="token"),
+            patch("slurm_quota.commands.APIClient") as m_client,
+            self.assertLogs("slurm_quota", level="ERROR") as log_cm,
+            self.assertRaises(SystemExit) as cm,
+        ):
+            m_client.return_value.list_app_tokens.side_effect = ServiceHTTPError(
+                403, message="Management of tokens of other users is disabled"
+            )
+            token_list_command(show_all=True)
+        self.assertEqual(cm.exception.code, 1)
+        self.assertEqual(
+            log_cm.output,
+            [
+                "ERROR:slurm_quota:Access denied: Management of tokens of other "
+                "users is disabled"
             ],
         )
 

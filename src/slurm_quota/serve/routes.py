@@ -358,6 +358,11 @@ def me() -> Any:
     login = cast(str, request.user.login)
     role = login_role(login)
     payload: dict[str, Any] = {"username": login, "role": role}
+    if role == "admin":
+        assert current_app.settings is not None
+        payload["admins_manage_tokens"] = (
+            current_app.settings.authorization.admins_manage_tokens
+        )
     if role == "manager":
         with connect_database() as conn:
             payload["accounts"] = list_manager_accounts(conn, login)
@@ -819,6 +824,9 @@ def list_app_tokens_route() -> Any:
     if username_param or all_param:
         if login_role(login) != "admin":
             abort(403, description="Not allowed to view tokens of other users")
+        assert current_app.settings is not None
+        if not current_app.settings.authorization.admins_manage_tokens:
+            abort(403, description="Management of tokens of other users is disabled")
         username = username_param
     if username is not None:
         _validate_username(username)
@@ -830,11 +838,14 @@ def list_app_tokens_route() -> Any:
 
 @require_user_token
 def revoke_app_token_route(token_id: str) -> Any:
+    assert current_app.settings is not None
     login = cast(str, request.user.login)
+    admins_manage_tokens = current_app.settings.authorization.admins_manage_tokens
     with connect_database() as conn:
         token = get_app_token(conn, token_id)
         if token is None or (
-            token["username"] != login and login_role(login) != "admin"
+            token["username"] != login
+            and not (login_role(login) == "admin" and admins_manage_tokens)
         ):
             abort(404, description="Token not found")
         revoke_app_token(conn, token_id, int(time.time()))

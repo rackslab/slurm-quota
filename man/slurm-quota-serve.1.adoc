@@ -127,7 +127,7 @@ curl -X PUT -H 'Authorization: Bearer <token>' -H 'Content-Type: application/jso
   YAML settings definition for the HTTP service.
 
 `/etc/slurm-quota/serve.ini`::
-  Site configuration overrides (authentication, LDAP, JWT, TLS, authorization admins).
+  Site configuration overrides (authentication, LDAP, JWT, TLS, authorization admins and management of application tokens of other users).
 
 `/var/lib/slurm-quota/jwt.key`::
   Default path for the JWT signing key.

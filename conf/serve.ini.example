@@ -19,6 +19,8 @@ group_base=ou=groups,dc=example,dc=org
 [authorization]
 admins=
   admin-user
+# Prevent admins from listing and revoking application tokens of other users:
+# admins_manage_tokens=false
 
 # Native HTTPS (optional; cert and key are required when enabled):
 #
