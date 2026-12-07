@@ -13,13 +13,13 @@ deployed with FireHPC (see [devs/README.md](../README.md)).
 
 | Placeholder                      | Value                          | Notes                                        |
 | -------------------------------- | ------------------------------ | -------------------------------------------- |
-| `user_a`                         | `bdennis`                      | Associated with `biology` and `acoustic`     |
-| `user_b`                         | `dgibbs`                       | Associated with `biology` only               |
-| `new_user`, `new_account`        | `jwarren`, `optic`             | Unknown to slurm-quota until their first job |
+| `user_a`                         | `rross`                        | Associated with `biology` and `acoustic`     |
+| `user_b`                         | `asanchez`                     | Associated with `biology` only               |
+| `new_user`, `new_account`        | `crojas`, `optic`              | Unknown to slurm-quota until their first job |
 | `account_a`, `account_b`         | `biology`, `acoustic`          |                                              |
-| `manager_user`                   | `dmathis`                      | Associated with `optic` only                 |
-| `operator_user`                  | `lhood`                        |                                              |
-| `admin_user`                     | `lnorman`                      | First generated user, sole slurm-quota admin |
+| `manager_user`                   | `nwilson`                      | Associated with `optic` only                 |
+| `operator_user`                  | `echase`                       |                                              |
+| `admin_user`                     | `dwoods`                       | First generated user, sole slurm-quota admin |
 | `cpu_partition`, `gpu_partition` | `standard`, `ia`               | `ia` nodes have 2 `h100` and 4 `h200` GPUs   |
 | `gpu_type_1`, `gpu_type_2`       | `h100`, `h200`                 |                                              |
 | `controller`, `login_node`       | `admin.vortex`, `login.vortex` |                                              |
@@ -36,7 +36,7 @@ persisted by FireHPC settings, run them again after each deployment.
 1. Associate `user_a` with `account_b`, and synchronize associations:
 
    ```sh
-   firehpc ssh admin.vortex -- sacctmgr -i add user bdennis account=acoustic
+   firehpc ssh admin.vortex -- sacctmgr -i add user rross account=acoustic
    firehpc ssh admin.vortex -- systemctl start slurm-quota-sync.service
    ```
 
@@ -77,7 +77,7 @@ Set the evidence directory and run commands with `vtest`, for example:
 
 ```sh
 export VTEST_EVIDENCE=devs/reports/<date>-vortex/evidence
-devs/testbed/vtest FT-SUBMIT-001 login bdennis 'sbatch -A biology -p standard -n 2 -t 10 --wrap "sleep 120"'
+devs/testbed/vtest FT-SUBMIT-001 login rross 'sbatch -A biology -p standard -n 2 -t 10 --wrap "sleep 120"'
 ```
 
 `vtest` reaches nodes over SSH with the key and proxy command of FireHPC, and keeps a master connection open for 30
@@ -105,8 +105,17 @@ python3 -m venv .venv
 .venv/bin/pip install playwright pillow
 ```
 
-Scripts importing `vweb` take screenshots in `VTEST_SCREENSHOTS`, and sign in with the password in `VTEST_PASSWORD`.
-Fields holding secrets, such as new tokens, are hidden with blurring squares with the `hide` argument of `vweb.shot()`.
+Scripts importing `vweb` take screenshots in `VTEST_SCREENSHOTS`, and sign in with the password in `VTEST_PASSWORD`. To
+run the web tests without the password, save the sessions of the users first, with `VTEST_PASSWORD` set, then run the
+scripts with the same `VTEST_SESSIONS` and without `VTEST_PASSWORD`:
+
+```sh
+export VTEST_SESSIONS=devs/reports/<date>-vortex/sessions
+.venv/bin/python devs/testbed/vweb.py save-session rross asanchez crojas nwilson echase dwoods
+```
+
+Sessions files are secrets: remove the `sessions` directory before publishing the results of a run. Fields holding
+secrets, such as new tokens, are hidden with blurring squares with the `hide` argument of `vweb.shot()`.
 
 ## Reports
 

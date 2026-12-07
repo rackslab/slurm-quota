@@ -4,15 +4,15 @@
 //
 // Include this file in the header of a document before including the
 // specification, or pass the same values with `asciidoctor -a`.
-:user_a: bdennis
-:user_b: dgibbs
-:new_user: jwarren
+:user_a: rross
+:user_b: asanchez
+:new_user: crojas
 :account_a: biology
 :account_b: acoustic
 :new_account: optic
-:manager_user: dmathis
-:operator_user: lhood
-:admin_user: lnorman
+:manager_user: nwilson
+:operator_user: echase
+:admin_user: dwoods
 :cpu_partition: standard
 :gpu_partition: ia
 :gpu_type_1: h100

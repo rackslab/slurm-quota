@@ -8,14 +8,24 @@ Environment:
   VTEST_WEB_URL      Base URL of the dashboard
                      (default: https://127.0.0.1:8443/quota/).
   VTEST_SCREENSHOTS  Directory of screenshots (required).
-  VTEST_PASSWORD     Password of the cluster users (required to sign in).
+  VTEST_PASSWORD     Password of the cluster users (required to sign in
+                     without saved session).
+  VTEST_SESSIONS     Directory of saved sessions (optional). When the session
+                     of a user is saved in <user>.json, login() reuses it
+                     instead of signing in with the password.
+
+Save the sessions of users with:
+
+  python3 devs/testbed/vweb.py save-session <user>...
 """
 
 import contextlib
+import json
 import os
 import pathlib
 import random
 import string
+import sys
 import typing as t
 
 from PIL import Image
@@ -49,9 +59,25 @@ def new_page(_browser: Browser) -> Page:
     return page
 
 
+def session_path(username: str) -> t.Optional[pathlib.Path]:
+    """Return the path of the saved session of the user, or None when
+    VTEST_SESSIONS is not set."""
+    directory = os.environ.get("VTEST_SESSIONS")
+    if directory is None:
+        return None
+    return pathlib.Path(directory) / f"{username}.json"
+
+
 def login(page: Page, username: str, password: t.Optional[str] = None) -> None:
-    """Sign in the dashboard. The password defaults to VTEST_PASSWORD."""
+    """Sign in the dashboard. Without password, the saved session of the user
+    is reused when available, else the password defaults to VTEST_PASSWORD."""
     if password is None:
+        path = session_path(username)
+        if path is not None and path.exists():
+            page.context.add_cookies(json.loads(path.read_text())["cookies"])
+            page.goto(url())
+            page.wait_for_load_state("networkidle")
+            return
         password = os.environ["VTEST_PASSWORD"]
     page.goto(url())
     page.fill("input[name=username]", username)
@@ -119,3 +145,26 @@ def shot(
         pixelate(path, box)
     print(f"screenshot: {path}")
     return path
+
+
+def save_sessions(usernames: t.Sequence[str]) -> None:
+    """Sign in the dashboard as each user with VTEST_PASSWORD, and save the
+    session in VTEST_SESSIONS."""
+    with browser() as _browser:
+        for username in usernames:
+            path = session_path(username)
+            if path is None:
+                raise SystemExit("VTEST_SESSIONS must be set")
+            page = new_page(_browser)
+            login(page, username, os.environ["VTEST_PASSWORD"])
+            path.parent.mkdir(parents=True, exist_ok=True)
+            page.context.storage_state(path=str(path))
+            path.chmod(0o600)
+            page.context.close()
+            print(f"session saved: {path}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 3 or sys.argv[1] != "save-session":
+        raise SystemExit(f"usage: {sys.argv[0]} save-session <user>...")
+    save_sessions(sys.argv[2:])
