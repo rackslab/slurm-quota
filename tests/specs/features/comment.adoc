@@ -26,8 +26,9 @@ $ slurm-quota stats --user {user_a} --comments
 Expected results::
 * The commands print `Successfully set comment for user {user_a}`,
 `Successfully set comment for account {account_a}` and `Successfully removed comment of account {account_a}`.
-* The first `stats` shows `# PhD student, thesis until 2027` below `{user_a}` and
-`# Granted by allocation committee` below `{account_a}`.
+* The first `stats` shows `# PhD student, thesis until 2027 (last modified: <date>)` below `{user_a}` and
+`# Granted by allocation committee (last modified: <date>)` below `{account_a}`, where `<date>` is the current date and
+time.
 * The second `stats` shows the comment of `{user_a}` only.
 * Without `--comments`, `stats` shows no comment.
 // end::FT-COMMENT-001[]
@@ -89,6 +90,7 @@ Steps::
 . Sign in the dashboard as `{user_b}`.
 Expected results::
 * As `{admin_user}`, the dashboard shows `Project A, extended` for `{account_a}` and no comment for `{user_a}`.
+* The comment dialog of `{account_a}` shows `Last modified on <date>`, where `<date>` is the date and time of the edition.
 * As `{user_b}`, the dashboard shows the comment of `{account_a}`, without edit control.
 * `slurm-quota stats --all --comments` shows the same comments.
 // end::FT-COMMENT-004[]
@@ -116,6 +118,8 @@ $ curl -s -H "Authorization: Bearer $TOKEN" "{api_url}stats?username={user_b}"
 ----
 Expected results::
 * The `comment` of `{user_b}` is `set by API` in the first statistics, and `null` in the second.
+* The `comment_updated_at` of `{user_b}` is the epoch time of the first request in the first statistics, and `null` in
+the second.
 // end::FT-COMMENT-005[]
 
 // tag::FT-COMMENT-006[]
@@ -141,5 +145,6 @@ and click the submit button.
 Expected results::
 * The dashboard shows the comment `Project A | quota extension | node failure refund` for `{account_a}`, and
 `PhD student, thesis until 2027 | node failure refund` for `{user_a}`.
-* `stats` shows the same comments, without `not in comment`.
+* `stats` shows the same comments, without `not in comment`, with the date of the consumption adjustment as last
+modification date.
 // end::FT-COMMENT-006[]

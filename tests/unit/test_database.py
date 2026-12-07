@@ -746,6 +746,75 @@ class TestComments(SlurmQuotaTestCase):
         )
         self.assertEqual(accounts[0]["comment"], "Project X")
 
+    @staticmethod
+    def comment_updated_at(conn, table: str, key: str, name: str):
+        return conn.execute(
+            f"SELECT comment_updated_at FROM {table} WHERE {key} = ?", (name,)
+        ).fetchone()[0]
+
+    def test_set_comment_updates_date(self):
+        init_database()
+        with patch("slurm_quota.database.time.time", return_value=1000.5):
+            set_user_comment("alice", "PhD student")
+            set_account_comment("hpc", "Project X")
+        with patch("slurm_quota.database.time.time", return_value=2000):
+            set_account_comment("hpc", "Project Y")
+        with self.db_connection() as conn:
+            self.assertEqual(
+                self.comment_updated_at(conn, "users", "username", "alice"), 1000
+            )
+            self.assertEqual(
+                self.comment_updated_at(conn, "accounts", "account", "hpc"), 2000
+            )
+
+    def test_clear_comment_clears_date(self):
+        init_database()
+        set_user_comment("alice", "PhD student")
+        set_user_comment("alice", None)
+        set_account_comment("hpc", "Project X")
+        set_account_comment("hpc", "")
+        with self.db_connection() as conn:
+            self.assertIsNone(
+                self.comment_updated_at(conn, "users", "username", "alice")
+            )
+            self.assertIsNone(
+                self.comment_updated_at(conn, "accounts", "account", "hpc")
+            )
+
+    def test_append_comment_updates_date(self):
+        init_database()
+        set_user_quota("alice", 100)
+        with patch("slurm_quota.database.time.time", return_value=1000):
+            set_account_comment("hpc", "Project X")
+        with patch("slurm_quota.database.time.time", return_value=3000):
+            append_user_comment("alice", "first")
+            append_account_comment("hpc", "extension approved")
+        with self.db_connection() as conn:
+            self.assertEqual(
+                self.comment_updated_at(conn, "users", "username", "alice"), 3000
+            )
+            self.assertEqual(
+                self.comment_updated_at(conn, "accounts", "account", "hpc"), 3000
+            )
+
+    def test_aggregates_return_comment_dates(self):
+        init_database()
+        with self.db_connection() as conn:
+            self.insert_consumption(conn, "alice", "hpc")
+            self.insert_consumption(conn, "bob", "hpc")
+            conn.commit()
+        with patch("slurm_quota.database.time.time", return_value=1000):
+            set_user_comment("alice", "PhD student")
+            set_account_comment("hpc", "Project X")
+        with self.db_connection() as conn:
+            users = query_users_aggregate(conn)
+            accounts = query_accounts_aggregate(conn)
+        self.assertEqual(
+            [(user["username"], user["comment_updated_at"]) for user in users],
+            [("alice", 1000), ("bob", None)],
+        )
+        self.assertEqual(accounts[0]["comment_updated_at"], 1000)
+
 
 class TestAdjustConsumedSeconds(SlurmQuotaTestCase):
     def test_adjust_pair_cpu_adds_seconds(self):

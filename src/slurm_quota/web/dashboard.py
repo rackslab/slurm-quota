@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from slurm_quota.timestamps import format_timestamp_with_timezone
+from slurm_quota.token import format_epoch
 from slurm_quota.units import format_quota, format_seconds, usage_ratio
 
 
@@ -32,6 +33,12 @@ def _status_class(percent: float | None) -> str:
     if percent >= 80.0:
         return "bar-warning"
     return "bar-ok"
+
+
+def _format_comment_updated(timestamp: Any) -> str:
+    """Return the last modification date of a comment, empty when unknown."""
+    formatted = format_epoch(timestamp)
+    return "" if formatted == "?" else formatted
 
 
 def decorate_breakdown(
@@ -98,6 +105,9 @@ def decorate_rows(
                     if entry[name_key] == name
                 ],
                 "comment": str(item.get("comment") or ""),
+                "comment_updated": _format_comment_updated(
+                    item.get("comment_updated_at")
+                ),
                 "job_count": _parse_int(item.get("job_count")),
                 "last_updated": format_timestamp_with_timezone(
                     item.get("last_updated")

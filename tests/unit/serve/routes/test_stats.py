@@ -178,21 +178,28 @@ class TestStatsRoute(ServeRoutesTestCase):
             self.insert_consumption(conn, "bob", "dev")
             self.insert_associations(conn, ("carol", "hpc"), ("bob", "dev"))
             conn.commit()
-        set_user_comment("carol", "PhD student")
-        set_account_comment("hpc", "Project X")
-        set_account_comment("dev", "Hidden")
+        with patch("slurm_quota.database.time.time", return_value=1000):
+            set_user_comment("carol", "PhD student")
+            set_account_comment("hpc", "Project X")
+            set_account_comment("dev", "Hidden")
 
         client = app.test_client()
         resp = client.get("/stats", headers=self._headers("carol"))
         self.assertEqual(resp.status_code, 200)
         body = json.loads(resp.data)
         self.assertEqual(
-            [(user["username"], user["comment"]) for user in body["users"]],
-            [("carol", "PhD student")],
+            [
+                (user["username"], user["comment"], user["comment_updated_at"])
+                for user in body["users"]
+            ],
+            [("carol", "PhD student", 1000)],
         )
         self.assertEqual(
-            [(account["account"], account["comment"]) for account in body["accounts"]],
-            [("hpc", "Project X")],
+            [
+                (account["account"], account["comment"], account["comment_updated_at"])
+                for account in body["accounts"]
+            ],
+            [("hpc", "Project X", 1000)],
         )
 
     def test_user_scoped_stats_default(self):

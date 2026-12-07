@@ -163,7 +163,8 @@ Options:
 
 *--comments*::
   Display the comment of users and accounts, when defined (see *comments*), on
-  a line starting with `#` below their row.
+  a line starting with `#` below their row, followed by the date of its last
+  modification (`unknown` for comments set before this date was recorded).
 
 *--hours*::
   Display values in hours instead of minutes.

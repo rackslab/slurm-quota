@@ -26,7 +26,7 @@ from slurm_quota.commands import (
     token_command,
 )
 from slurm_quota.token import ClientToken, TokenPayload
-from tests.test_support import SlurmQuotaTestCase
+from tests.test_support import SlurmQuotaTestCase, local_timezone
 from tests.testing_utils import craft_jwt, dedent_lines
 
 
@@ -216,16 +216,22 @@ class TestShowUserStats(SlurmQuotaTestCase):
         self.env({"NO_COLOR": "1"})
         users, accounts = _sample_users_and_accounts()
         users[0]["comment"] = "PhD student"
+        users[0]["comment_updated_at"] = 1764844320
+        # Comment without date, set before dates were recorded
         accounts[0]["comment"] = "Project X"
+        accounts[0]["comment_updated_at"] = None
         self._mock_stats(return_value=(users, accounts, self._breakdown_entries()))
-        out = self._run_show(username="alice", show_all=False, show_comments=True)
+        with local_timezone("UTC"):
+            out = self._run_show(username="alice", show_all=False, show_comments=True)
         lines = out.splitlines()
         self.assertTrue(lines[3].startswith("alice              |"), lines[3])
         # Comment is printed before the breakdown of the row
-        self.assertEqual(lines[4], f"{'':<18}   # PhD student")
+        self.assertEqual(
+            lines[4], f"{'':<18}   # PhD student (last modified: 2025-12-04 10:32)"
+        )
         self.assertTrue(lines[5].startswith("  └ acct1"), lines[5])
         self.assertTrue(lines[-2].startswith("acct1              |"), lines[-2])
-        self.assertEqual(lines[-1], f"{'':<18}   # Project X")
+        self.assertEqual(lines[-1], f"{'':<18}   # Project X (last modified: unknown)")
 
     def test_comments_hidden_by_default(self):
         self.env({"NO_COLOR": "1"})

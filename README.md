@@ -337,8 +337,9 @@ Following routes are served by REST API:
 responses: `username` limits users and accounts to that user's Slurm associations (e.g. `/stats?username=alice`), while
 `account` returns only the requested account in the `accounts` array (e.g. `/stats?account=hpc`). Each entry reports
 consumed and preallocated times in seconds (`total_consumed_cpu_seconds`, `total_preallocated_cpu_seconds` and their GPU
-counterparts), quotas in minutes (`quota_cpu_minutes`, `quota_gpu_minutes`, `-1` means unlimited) and the free text
-`comment` of the user or account (`null` when not defined).
+counterparts), quotas in minutes (`quota_cpu_minutes`, `quota_gpu_minutes`, `-1` means unlimited), the free text
+`comment` of the user or account (`null` when not defined) and `comment_updated_at`, the date of its last modification
+in epoch seconds (`null` without comment, or for comments set before this date was recorded).
 
 With `breakdown=true` (e.g. `/stats?username=alice&breakdown=true`), the object also contains a `breakdown` array with
 the consumption of each user on each account: `username`, `account`, `consumed_cpu_seconds`, `consumed_gpu_seconds` and

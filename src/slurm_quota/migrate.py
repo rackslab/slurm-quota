@@ -215,14 +215,21 @@ def migrate_preallocations_to_seconds(cursor: sqlite3.Cursor) -> None:
 
 
 def add_comment_columns(cursor: sqlite3.Cursor) -> None:
-    """Add the comment column to users and accounts tables when missing."""
+    """Add the comment and comment_updated_at columns to users and accounts
+    tables when missing. Existing comments have no last modification date."""
     for table in ("users", "accounts"):
-        if "comment" in _table_columns(cursor, table):
-            logger.info("Migration not needed: %s table has comment column", table)
-            continue
-        logger.info("Adding comment column to %s table", table)
-        cursor.execute(f"ALTER TABLE {table} ADD COLUMN comment TEXT")
-        logger.info("Migration completed: comment column added to %s", table)
+        for column, column_type in (
+            ("comment", "TEXT"),
+            ("comment_updated_at", "INTEGER"),
+        ):
+            if column in _table_columns(cursor, table):
+                logger.info(
+                    "Migration not needed: %s table has %s column", table, column
+                )
+                continue
+            logger.info("Adding %s column to %s table", column, table)
+            cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {column_type}")
+            logger.info("Migration completed: %s column added to %s", column, table)
 
 
 def migrate_database() -> None:

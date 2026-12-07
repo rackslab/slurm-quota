@@ -8,6 +8,7 @@ import logging
 import os
 import pwd
 import sqlite3
+import time
 from typing import Any, NamedTuple, Optional
 
 import slurm_quota
@@ -357,7 +358,8 @@ def init_database() -> None:
                     quota_cpu_minutes INTEGER DEFAULT -1,
                     quota_gpu_minutes INTEGER DEFAULT -1,
                     last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    comment TEXT
+                    comment TEXT,
+                    comment_updated_at INTEGER
                 )
             """)
 
@@ -368,7 +370,8 @@ def init_database() -> None:
                     quota_cpu_minutes INTEGER DEFAULT -1,
                     quota_gpu_minutes INTEGER DEFAULT -1,
                     last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    comment TEXT
+                    comment TEXT,
+                    comment_updated_at INTEGER
                 )
             """)
 
@@ -814,7 +817,8 @@ def _append_comment(
     """Append text to the comment of a user or account.
 
     The comment is set to text when it is empty, otherwise text is appended
-    after COMMENT_SEPARATOR. Nothing is done when the row does not exist.
+    after COMMENT_SEPARATOR. The last modification date of the comment is
+    updated. Nothing is done when the row does not exist.
 
     Args:
         cursor: Database cursor.
@@ -829,17 +833,20 @@ def _append_comment(
         SET comment = CASE
             WHEN comment IS NULL OR comment = '' THEN ?
             ELSE comment || ? || ?
-        END
+        END,
+        comment_updated_at = ?
         WHERE {key} = ?
         """,
-        (text, COMMENT_SEPARATOR, text, name),
+        (text, COMMENT_SEPARATOR, text, int(time.time()), name),
     )
 
 
 def _set_comment(table: str, key: str, name: str, comment: Optional[str]) -> None:
     """Set or clear the comment of a user or account.
 
-    The user or account is created with default quotas when missing.
+    The user or account is created with default quotas when missing. The last
+    modification date of the comment is set to now, or cleared with the
+    comment.
 
     Args:
         table: "users" or "accounts".
@@ -856,11 +863,12 @@ def _set_comment(table: str, key: str, name: str, comment: Optional[str]) -> Non
                 f"""
                 INSERT INTO {table} (
                     {key}, quota_cpu_minutes, quota_gpu_minutes, comment,
-                    last_updated
+                    comment_updated_at, last_updated
                 )
-                VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+                VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
                 ON CONFLICT ({key}) DO
                 UPDATE SET comment = excluded.comment,
+                           comment_updated_at = excluded.comment_updated_at,
                            last_updated = CURRENT_TIMESTAMP
                 """,
                 (
@@ -868,6 +876,7 @@ def _set_comment(table: str, key: str, name: str, comment: Optional[str]) -> Non
                     dq[f"{prefix}_quota_cpu_minutes"],
                     dq[f"{prefix}_quota_gpu_minutes"],
                     comment or None,
+                    int(time.time()) if comment else None,
                 ),
             )
             conn.commit()
@@ -1113,8 +1122,8 @@ def _query_aggregate(
     key: str,
     names: Optional[set[str]],
 ) -> list[dict[str, Any]]:
-    """Return consumption, preallocation, quota aggregates and comments of users
-    or accounts.
+    """Return consumption, preallocation, quota aggregates and comments, with
+    their last modification date, of users or accounts.
 
     Consumption is summed over user/account pairs, preallocations over jobs,
     both in seconds. Quotas are in minutes. Consumption sums are correlated
@@ -1160,12 +1169,12 @@ def _query_aggregate(
                ) as total_preallocated_gpu_seconds,
                e.quota_gpu_minutes, e.last_updated,
                COALESCE(SUM(COALESCE(j.array_size, 0)), 0) as job_count,
-               e.comment
+               e.comment, e.comment_updated_at
         FROM {table} e
         LEFT JOIN jobs_preallocations j ON e.{key} = j.{key}
         {where}
         GROUP BY e.{key}, e.quota_cpu_minutes, e.quota_gpu_minutes,
-                 e.last_updated, e.comment
+                 e.last_updated, e.comment, e.comment_updated_at
         ORDER BY e.{key}
         """,
         params,
@@ -1183,6 +1192,7 @@ def _query_aggregate(
             last_updated,
             job_count,
             comment,
+            comment_updated_at,
         ) = row
         results.append(
             {
@@ -1196,6 +1206,7 @@ def _query_aggregate(
                 "last_updated": last_updated,
                 "job_count": int(job_count or 0),
                 "comment": comment or None,
+                "comment_updated_at": comment_updated_at,
             }
         )
     return results

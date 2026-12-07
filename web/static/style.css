@@ -510,6 +510,11 @@ th {
   overflow-wrap: anywhere;
 }
 
+.comment-view-date {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
 .comment-view button {
   padding: 0.35rem 0.75rem;
   font-size: 0.85rem;

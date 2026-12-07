@@ -108,7 +108,7 @@
     {% for row in users %}
     {% set group = "user-" ~ loop.index %}
     <tr>
-      <td class="col-name"><div class="name-cell">{{ breakdown_toggle(row, group, "account") }}<span class="row-name" title="{{ row.name }}">{{ row.name }}</span>{{ comment_button("user", row.name, row.comment) }}</div></td>
+      <td class="col-name"><div class="name-cell">{{ breakdown_toggle(row, group, "account") }}<span class="row-name" title="{{ row.name }}">{{ row.name }}</span>{{ comment_button("user", row.name, row.comment, row.comment_updated) }}</div></td>
       <td class="num">{{ consumption_cell("user", row.name, "cpu", row.cpu) }}</td>
       <td class="num">{{ row.cpu.preallocated }} ({{ row.job_count }})</td>
       <td class="num">{{ quota_cell("user", row.name, "cpu", row.cpu) }}</td>
@@ -158,7 +158,7 @@
     {% for row in accounts %}
     {% set group = "account-" ~ loop.index %}
     <tr>
-      <td class="col-name"><div class="name-cell">{{ breakdown_toggle(row, group, "user") }}<span class="row-name" title="{{ row.name }}">{{ row.name }}</span>{{ comment_button("account", row.name, row.comment) }}</div></td>
+      <td class="col-name"><div class="name-cell">{{ breakdown_toggle(row, group, "user") }}<span class="row-name" title="{{ row.name }}">{{ row.name }}</span>{{ comment_button("account", row.name, row.comment, row.comment_updated) }}</div></td>
       <td class="num">{{ consumption_cell("account", row.name, "cpu", row.cpu) }}</td>
       <td class="num">{{ row.cpu.preallocated }} ({{ row.job_count }})</td>
       <td class="num">{{ quota_cell("account", row.name, "cpu", row.cpu) }}</td>
@@ -202,6 +202,7 @@
   <div class="comment-view">
     <h3 id="comment-view-title" class="edit-dialog-title">Comment</h3>
     <p id="comment-view-text" class="comment-view-text"></p>
+    <p id="comment-view-date" class="comment-view-date muted"></p>
     <div class="edit-dialog-actions">
       <button type="button" data-dialog-close>Close</button>
       {% if user_role in ("admin", "operator") %}
@@ -499,6 +500,7 @@
     if (commentViewDialog) {
       var commentViewTitle = document.getElementById("comment-view-title");
       var commentViewText = document.getElementById("comment-view-text");
+      var commentViewDate = document.getElementById("comment-view-date");
       var commentViewEdit = commentViewDialog.querySelector(".comment-view-edit");
       var viewed = null;
 
@@ -523,6 +525,9 @@
           viewed = { target: target, name: name, comment: comment };
           commentViewTitle.textContent = "Comment of " + target + " " + name;
           commentViewText.textContent = comment;
+          var updated = btn.getAttribute("data-comment-updated");
+          commentViewDate.textContent =
+            "Last modified on " + (updated || "unknown date");
           commentViewDialog.showModal();
         });
       });

@@ -777,7 +777,13 @@ def show_user_stats(
         def print_comment(item: dict[str, Any]) -> None:
             comment = item.get("comment")
             if show_comments and comment:
-                print(f"{'':<{first_column_width}}   # {comment}")
+                updated = format_epoch(item.get("comment_updated_at"))
+                if updated == "?":
+                    updated = "unknown"
+                print(
+                    f"{'':<{first_column_width}}   # {comment} "
+                    f"(last modified: {updated})"
+                )
 
         def print_breakdown(key: str, name: str, other_key: str) -> None:
             for entry in breakdown_data:

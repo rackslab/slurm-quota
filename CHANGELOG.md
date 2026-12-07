@@ -42,6 +42,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Reasons of quota changes and consumption adjustments are appended to comments, unless `append_reason` is false in
     REST API, `--no-save-comment` option is given to CLI or the _Append reason to comment_ checkbox is unchecked in web
     dashboard.
+  - Date of the last modification of comments, returned in `comment_updated_at` field of `GET /stats`, displayed by
+    `slurm-quota stats --comments` and in the comment dialog of web dashboard (#154).
 - `debug` parameter in `[log]` section of `slurm-quota-serve` configuration (#94).
 - Logs of logins, failed logins, role and manager accounts changes and denied accesses in `slurm-quota-serve` and
   `slurm-quota-web` (#104).

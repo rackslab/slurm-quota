@@ -104,6 +104,7 @@ class TestMigrateDatabase(SlurmQuotaTestCase):
             for table in ("users", "accounts"):
                 columns = [r[1] for r in conn.execute(f"PRAGMA table_info({table})")]
                 self.assertEqual(columns.count("comment"), 1)
+                self.assertEqual(columns.count("comment_updated_at"), 1)
             users = query_users_aggregate(conn)
             accounts = query_accounts_aggregate(conn)
         self.assertEqual(
@@ -118,6 +119,8 @@ class TestMigrateDatabase(SlurmQuotaTestCase):
             ),
             ("hpc", 20, None),
         )
+        self.assertIsNone(users[0]["comment_updated_at"])
+        self.assertIsNone(accounts[0]["comment_updated_at"])
 
 
 V3_SCHEMA = """
@@ -212,6 +215,7 @@ class TestMigrateConsumptionToPairs(SlurmQuotaTestCase):
                     "quota_gpu_minutes",
                     "last_updated",
                     "comment",
+                    "comment_updated_at",
                 ],
             )
             self.assertEqual(
@@ -222,6 +226,7 @@ class TestMigrateConsumptionToPairs(SlurmQuotaTestCase):
                     "quota_gpu_minutes",
                     "last_updated",
                     "comment",
+                    "comment_updated_at",
                 ],
             )
             # Quotas are preserved, unattributed entities have unlimited quotas
@@ -381,6 +386,7 @@ class TestMigrateConsumptionToPairs(SlurmQuotaTestCase):
                 "quota_gpu_minutes",
                 "last_updated",
                 "comment",
+                "comment_updated_at",
             ],
         )
         # Columns added by intermediate steps are converted along

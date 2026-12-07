@@ -148,6 +148,31 @@ class TestCommentsRoute(ServeRoutesTestCase):
                     json=body,
                 )
 
+    def _comment_updated_at(self, table: str, key: str, name: str):
+        with self.db_connection() as conn:
+            row = conn.execute(
+                f"SELECT comment_updated_at FROM {table} WHERE {key} = ?", (name,)
+            ).fetchone()
+        return None if row is None else row[0]
+
+    def test_set_and_clear_comment_date(self):
+        client = app.test_client()
+        with patch("slurm_quota.database.time.time", return_value=1000):
+            resp = client.put(
+                "/comments/users/bob",
+                headers=self._headers("alice"),
+                json={"comment": "PhD student"},
+            )
+        self.assertEqual(resp.status_code, 204)
+        self.assertEqual(self._comment_updated_at("users", "username", "bob"), 1000)
+        resp = client.put(
+            "/comments/users/bob",
+            headers=self._headers("alice"),
+            json={"comment": None},
+        )
+        self.assertEqual(resp.status_code, 204)
+        self.assertIsNone(self._comment_updated_at("users", "username", "bob"))
+
 
 class TestReasonAppendedToComments(ServeRoutesTestCase):
     def _comments(self) -> tuple:
@@ -282,3 +307,57 @@ class TestReasonAppendedToComments(ServeRoutesTestCase):
         )
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(self._comments(), (None, None))
+
+    def _comment_dates(self) -> tuple:
+        with self.db_connection() as conn:
+            user = conn.execute(
+                "SELECT comment_updated_at FROM users WHERE username = 'bob'"
+            ).fetchone()
+            account = conn.execute(
+                "SELECT comment_updated_at FROM accounts WHERE account = 'hpc'"
+            ).fetchone()
+        return (user and user[0], account and account[0])
+
+    def test_quota_reason_updates_comment_date(self):
+        with patch("slurm_quota.database.time.time", return_value=1000):
+            set_account_comment("hpc", "Project X")
+        client = app.test_client()
+        with patch("slurm_quota.database.time.time", return_value=2000):
+            resp = client.put(
+                "/quotas/accounts/hpc/cpu",
+                headers=self._headers("alice"),
+                json={"quota_minutes": 500, "reason": "extension approved"},
+            )
+        self.assertEqual(resp.status_code, 204)
+        self.assertEqual(self._comment_dates()[1], 2000)
+
+    def test_quota_reason_not_appended_keeps_comment_date(self):
+        with patch("slurm_quota.database.time.time", return_value=1000):
+            set_account_comment("hpc", "Project X")
+        client = app.test_client()
+        with patch("slurm_quota.database.time.time", return_value=2000):
+            resp = client.put(
+                "/quotas/accounts/hpc/cpu",
+                headers=self._headers("alice"),
+                json={
+                    "quota_minutes": 500,
+                    "reason": "extension approved",
+                    "append_reason": False,
+                },
+            )
+        self.assertEqual(resp.status_code, 204)
+        self.assertEqual(self._comment_dates()[1], 1000)
+
+    def test_adjust_reason_updates_user_and_account_comment_dates(self):
+        with self.db_connection() as conn:
+            self.insert_consumption(conn, "bob", "hpc", cpu_minutes=10)
+            conn.commit()
+        client = app.test_client()
+        with patch("slurm_quota.database.time.time", return_value=3000):
+            resp = client.patch(
+                "/consumption/bob/hpc/cpu",
+                headers=self._headers("alice"),
+                json={"delta_seconds": -60, "reason": "billing error"},
+            )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(self._comment_dates(), (3000, 3000))

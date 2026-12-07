@@ -942,6 +942,7 @@ class TestCommentsRoutes(SlurmQuotaTestCase):
         users, accounts, breakdown = stats_rows()
         if comments:
             users[0]["comment"] = "PhD <student>"
+            users[0]["comment_updated_at"] = 1764844320
             accounts[0]["comment"] = "Project X"
         with (
             patch(
@@ -963,6 +964,10 @@ class TestCommentsRoutes(SlurmQuotaTestCase):
         self.assertIn('class="comment-icon-btn has-comment"', body)
         self.assertNotIn(">PhD &lt;student&gt;<", body)
         self.assertIn('id="comment-view-dialog"', body)
+        self.assertIn('id="comment-view-date"', body)
+        # Date of comments, empty when unknown
+        self.assertRegex(body, r'data-comment-updated="\d{4}-\d{2}-\d{2} \d{2}:\d{2}"')
+        self.assertIn('data-comment-updated=""', body)
         # No light icon to add comments, no edit button, no edit form
         self.assertNotIn('data-comment-action="edit"', body)
         self.assertNotIn('class="comment-view-edit"', body)

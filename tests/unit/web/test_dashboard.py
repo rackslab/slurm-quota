@@ -52,6 +52,26 @@ class TestDecorateRows(SlurmQuotaTestCase):
         )
         self.assertEqual([row["comment"] for row in rows], ["PhD student", ""])
 
+    def test_comment_updated(self):
+        with local_timezone("UTC"):
+            rows = decorate_rows(
+                [
+                    _row(
+                        username="u1",
+                        comment="PhD student",
+                        comment_updated_at=1764844320,
+                    ),
+                    # Comment set before dates were recorded
+                    _row(username="u2", comment="Project", comment_updated_at=None),
+                    _row(username="u3"),
+                ],
+                "username",
+                display_unit="minutes",
+            )
+        self.assertEqual(
+            [row["comment_updated"] for row in rows], ["2025-12-04 10:32", "", ""]
+        )
+
     def test_hours_and_unlimited_quota(self):
         (row,) = decorate_rows(
             [
