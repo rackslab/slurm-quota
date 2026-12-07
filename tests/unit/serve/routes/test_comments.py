@@ -9,6 +9,7 @@ from slurm_quota.database import (
     grant_operator,
     set_account_comment,
     set_account_quota,
+    set_user_comment,
     set_user_quota,
 )
 from tests.unit.serve.routes.base import ServeRoutesTestCase, app
@@ -283,18 +284,68 @@ class TestReasonAppendedToComments(ServeRoutesTestCase):
         self.assertEqual(resp.status_code, 204)
         self.assertEqual(self._comments()[1], "extension approved")
 
-    def test_adjust_reason_appended_to_user_and_account(self):
+    def test_adjust_reason_appended_to_user_by_default(self):
         with self.db_connection() as conn:
             self.insert_consumption(conn, "bob", "hpc", cpu_minutes=10)
             conn.commit()
         client = app.test_client()
+        for append_reason in ({}, {"append_reason": True}, {"append_reason": "user"}):
+            with self.subTest(append_reason=append_reason):
+                set_user_comment("bob", None)
+                set_account_comment("hpc", "Project X")
+                resp = client.patch(
+                    "/consumption/bob/hpc/cpu",
+                    headers=self._headers("alice"),
+                    json={
+                        "delta_seconds": -60,
+                        "reason": "billing error",
+                        **append_reason,
+                    },
+                )
+                self.assertEqual(resp.status_code, 200)
+                self.assertEqual(self._comments(), ("billing error", "Project X"))
+
+    def test_adjust_reason_appended_to_account(self):
+        with self.db_connection() as conn:
+            self.insert_consumption(conn, "bob", "hpc", cpu_minutes=10)
+            conn.commit()
+        set_user_comment("bob", "PhD student")
+        client = app.test_client()
         resp = client.patch(
             "/consumption/bob/hpc/cpu",
             headers=self._headers("alice"),
-            json={"delta_seconds": -60, "reason": "billing error"},
+            json={
+                "delta_seconds": -60,
+                "reason": "billing error",
+                "append_reason": "account",
+            },
         )
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(self._comments(), ("billing error", "billing error"))
+        self.assertEqual(self._comments(), ("PhD student", "billing error"))
+
+    def test_adjust_invalid_append_reason_returns_400(self):
+        for value in ("no", "both", 1, None):
+            with self.subTest(value=value):
+                self._request_expecting_abort(
+                    "PATCH",
+                    "/consumption/bob/hpc/cpu",
+                    400,
+                    description=(
+                        'append_reason must be a boolean, "user" or "account"'
+                    ),
+                    headers=self._headers("alice"),
+                    json={"delta_seconds": -60, "append_reason": value},
+                )
+
+    def test_quota_rejects_comment_target_append_reason(self):
+        self._request_expecting_abort(
+            "PUT",
+            "/quotas/users/bob/cpu",
+            400,
+            description="append_reason must be a boolean",
+            headers=self._headers("alice"),
+            json={"quota_minutes": 500, "append_reason": "account"},
+        )
 
     def test_adjust_reason_not_appended_when_disabled(self):
         with self.db_connection() as conn:
@@ -388,7 +439,7 @@ class TestReasonAppendedToComments(ServeRoutesTestCase):
         self.assertEqual(resp.status_code, 204)
         self.assertEqual(self._comment_dates()[1], 1000)
 
-    def test_adjust_reason_updates_user_and_account_comment_dates(self):
+    def test_adjust_reason_updates_user_comment_date_only(self):
         with self.db_connection() as conn:
             self.insert_consumption(conn, "bob", "hpc", cpu_minutes=10)
             conn.commit()
@@ -400,4 +451,4 @@ class TestReasonAppendedToComments(ServeRoutesTestCase):
                 json={"delta_seconds": -60, "reason": "billing error"},
             )
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(self._comment_dates(), (3000, 3000))
+        self.assertEqual(self._comment_dates(), (3000, None))

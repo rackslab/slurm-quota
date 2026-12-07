@@ -362,11 +362,12 @@ auto-created users and accounts. Consumption routes accept `{"delta_seconds": <s
 `{"total_consumed_seconds": <int>}`, with an optional single-line `{"reason": "<string>"}`. GPU factor routes return
 `{"default_factor": <float>, "factors": {<gpu_type>: <float>, ...}}` or accept `{"factor": <positive float>}`.
 
-The reason of quota and consumption routes is appended to the comment of the user or account, or to the comments of both
-the user and the account for consumption routes, after a `|` separator when a comment is already defined. Add
-`{"append_reason": false}` to record the reason in audit logs only. Saving the reason in comments does not require the
-`comments:write` scope. Comment routes accept `{"comment": "<string>"}`, a single line of at most 1000 characters;
-`null` or an empty string removes the comment. The user or account is created with default quotas when missing.
+The reason of quota and consumption routes is appended to the comment of the user or account, after a `|` separator when
+a comment is already defined. Consumption routes append the reason to the comment of the user, or to the comment of the
+account with `{"append_reason": "account"}`. Add `{"append_reason": false}` to record the reason in audit logs only.
+Saving the reason in comments does not require the `comments:write` scope. Comment routes accept
+`{"comment": "<string>"}`, a single line of at most 1000 characters; `null` or an empty string removes the comment. The
+user or account is created with default quotas when missing.
 
 `POST /tokens` accepts `{"name": <string>, "scopes": [<scope>, ...]}` with an optional `{"duration": <days>}` and
 returns the token description with the `token` itself, which is never returned again. `GET /tokens` returns
@@ -833,7 +834,9 @@ slurm-quota account-gpu-quota projY -1      # unlimited GPU
 
 - `comments` (requires operator or admin role): Sets or removes the free text comment of a user (`--user`) or an account
   (`--account`). Comments are displayed below user and account rows by `stats --comments` and in the web dashboard. The
-  `--reason` of quota and `adjust` commands is appended to these comments, unless `--no-save-comment` is given.
+  `--reason` of quota and `adjust` commands is appended to the comment of the user or account, unless
+  `--no-save-comment` is given. The reason of `adjust consumption` is appended to the user comment, or to the account
+  comment with `--comment-account`.
 
 Examples:
 

@@ -788,6 +788,35 @@ class TestAPIClientConsumption(SlurmQuotaTestCase):
             body, {"delta_seconds": 1800, "reason": "correct billing error"}
         )
 
+    def test_adjust_consumption_sends_account_comment_target(self):
+        for kwargs, expected in (
+            (
+                {"reason": "fix", "comment_target": "account"},
+                {"delta_seconds": 1800, "reason": "fix", "append_reason": "account"},
+            ),
+            (
+                {"reason": "fix", "comment_target": "user"},
+                {"delta_seconds": 1800, "reason": "fix"},
+            ),
+            (
+                {"reason": "fix", "append_reason": False, "comment_target": "account"},
+                {"delta_seconds": 1800, "reason": "fix", "append_reason": False},
+            ),
+            ({"comment_target": "account"}, {"delta_seconds": 1800}),
+        ):
+            with (
+                self.subTest(kwargs=kwargs),
+                patch(
+                    "slurm_quota.client.urlopen",
+                    return_value=_FakeUrlopenResponse({"total_consumed_seconds": 7800}),
+                ) as m_urlopen,
+            ):
+                APIClient(token="jwt").adjust_consumption(
+                    "bob", "hpc", "cpu", 1800, **kwargs
+                )
+            body = json.loads(m_urlopen.call_args[0][0].data.decode("utf-8"))
+            self.assertEqual(body, expected)
+
     def test_adjust_consumption_sends_patch_for_pair_gpu(self):
         with patch(
             "slurm_quota.client.urlopen",

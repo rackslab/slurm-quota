@@ -684,6 +684,11 @@ def consumption_post() -> Any:
         request.form.get("delta") or request.form.get("delta_minutes") or ""
     ).strip()
     delta_unit = (request.form.get("delta_unit") or MINUTES).strip().lower()
+    # The reason is appended to the comment of the user or of the account,
+    # depending on the row the dialog is opened from.
+    comment_target: Literal["user", "account"] = (
+        "account" if request.form.get("comment_target") == "account" else "user"
+    )
 
     if not username or not account or resource not in ("cpu", "gpu"):
         flash("Invalid consumption user, account or resource.", "error")
@@ -709,6 +714,7 @@ def consumption_post() -> Any:
             delta * UNIT_SECONDS[delta_unit],
             reason=reason,
             append_reason=_form_append_reason(),
+            comment_target=comment_target,
         )
         flash(
             f"Consumption adjusted for user {username} on account {account}.",

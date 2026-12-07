@@ -93,7 +93,7 @@ def add_save_comment_argument(parser: argparse.ArgumentParser) -> None:
         "--no-save-comment",
         dest="save_comment",
         action="store_false",
-        help="Do not append the reason to the user and account comments",
+        help="Do not append the reason to the user or account comment",
     )
 
 
@@ -379,6 +379,11 @@ def main():
         "--account", required=True, help="Account to adjust"
     )
     add_adjust_arguments(adjust_consumption_parser, "consumed")
+    adjust_consumption_parser.add_argument(
+        "--comment-account",
+        action="store_true",
+        help="Append the reason to the account comment instead of the user comment",
+    )
 
     adjust_quota_parser = adjust_subparsers.add_parser(
         "quota",
@@ -577,20 +582,30 @@ def main():
             sys.exit(1)
     elif args.command == "adjust":
         if args.adjust_command == "consumption":
-            adjust_command = adjust_consumption_command
+            adjust_consumption_command(
+                args.user,
+                args.account,
+                args.cpu,
+                args.gpu,
+                args.minutes,
+                args.hours,
+                args.reason,
+                seconds=args.seconds,
+                append_reason=args.save_comment,
+                comment_target="account" if args.comment_account else "user",
+            )
         else:
-            adjust_command = adjust_quota_command
-        adjust_command(
-            args.user,
-            args.account,
-            args.cpu,
-            args.gpu,
-            args.minutes,
-            args.hours,
-            args.reason,
-            seconds=args.seconds,
-            append_reason=args.save_comment,
-        )
+            adjust_quota_command(
+                args.user,
+                args.account,
+                args.cpu,
+                args.gpu,
+                args.minutes,
+                args.hours,
+                args.reason,
+                seconds=args.seconds,
+                append_reason=args.save_comment,
+            )
     elif args.command == "user-quota":
         set_user_quota_command(
             args.username, args.quota, args.reason, args.save_comment

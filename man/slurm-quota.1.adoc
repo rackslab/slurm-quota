@@ -241,7 +241,7 @@ slurm-quota role managers remove bob hpc
 
 === adjust consumption
 
-*slurm-quota adjust consumption* *--user* <username> *--account* <account> (*--cpu* | *--gpu*) (*--minutes* <signed_int> | *--hours* <signed_int> | *--seconds* <signed_int>) [*--reason* <text> [*--no-save-comment*]]
+*slurm-quota adjust consumption* *--user* <username> *--account* <account> (*--cpu* | *--gpu*) (*--minutes* <signed_int> | *--hours* <signed_int> | *--seconds* <signed_int>) [*--reason* <text> [*--no-save-comment* | *--comment-account*]]
 
 Adjust consumed CPU/GPU time of one user on one account. Consumption is recorded
 per user/account pair: the adjustment changes both the user total and the account
@@ -274,12 +274,16 @@ Options:
 
 *--reason* <text>::
   Reason of the adjustment, recorded in the service audit logs. The reason is
-  also saved in the comments of both the user and the account (see
-  *comments*), after a ` | ` separator when a comment is already defined,
-  unless *--no-save-comment* is given.
+  also saved in the comment of the user, or of the account with
+  *--comment-account* (see *comments*), after a ` | ` separator when a comment
+  is already defined, unless *--no-save-comment* is given.
 
 *--no-save-comment*::
-  Do not save the reason in the comments of the user and the account.
+  Do not save the reason in the comment of the user or the account.
+
+*--comment-account*::
+  Save the reason in the comment of the account instead of the comment of the
+  user.
 
 Notes:
 

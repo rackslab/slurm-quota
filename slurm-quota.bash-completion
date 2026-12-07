@@ -170,7 +170,10 @@ _slurm_quota() {
             done
             local adjust_opts="$base_opts --user --account --cpu --gpu --minutes --hours --seconds --reason --no-save-comment"
             case "$adjust_subcmd" in
-                consumption|quota)
+                consumption)
+                    COMPREPLY=($(compgen -W "$adjust_opts --comment-account" -- "$cur"))
+                    ;;
+                quota)
                     COMPREPLY=($(compgen -W "$adjust_opts" -- "$cur"))
                     ;;
                 *)

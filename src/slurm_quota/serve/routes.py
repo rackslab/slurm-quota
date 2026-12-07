@@ -214,6 +214,27 @@ def _parse_append_reason(payload: dict[str, Any], reason: str | None) -> str | N
     return reason if append_reason else None
 
 
+def _parse_consumption_append_reason(
+    payload: dict[str, Any], reason: str | None
+) -> str | None:
+    """Parse append_reason of a consumption adjustment payload.
+
+    Return "user" when append_reason is missing, true or "user", "account" when
+    it is "account", None when it is false or without reason. Abort with HTTP 400
+    for any other value."""
+    append_reason = payload.get("append_reason", True)
+    if append_reason is True:
+        append_reason = "user"
+    if append_reason is not False and append_reason not in ("user", "account"):
+        abort(
+            400,
+            description='append_reason must be a boolean, "user" or "account"',
+        )
+    if reason is None or append_reason is False:
+        return None
+    return cast(str, append_reason)
+
+
 def _parse_comment(payload: dict[str, Any]) -> str | None:
     """Return the comment of payload, None to clear the comment."""
     if "comment" not in payload:
@@ -707,7 +728,7 @@ def adjust_consumption(username: str, account: str, resource: str) -> Any:
     if not isinstance(delta_seconds, int):
         abort(400, description="delta_seconds must be an integer")
     reason = _parse_optional_reason(payload)
-    append_comment = _parse_append_reason(payload, reason)
+    comment_target = _parse_consumption_append_reason(payload, reason)
     try:
         total = db_adjust_consumed_seconds(username, account, resource, delta_seconds)
     except ValueError as exc:
@@ -725,12 +746,15 @@ def adjust_consumption(username: str, account: str, resource: str) -> Any:
         total,
         "n/a" if reason is None else repr(reason),
     )
-    if append_comment:
+    if comment_target is not None:
+        assert reason is not None
         try:
-            append_user_comment(username, append_comment)
-            append_account_comment(account, append_comment)
+            if comment_target == "user":
+                append_user_comment(username, reason)
+            else:
+                append_account_comment(account, reason)
         except sqlite3.Error as exc:
-            logger.error("append reason to comments failed: %s", exc)
+            logger.error("append reason to %s comment failed: %s", comment_target, exc)
             return jsonify({"error": "db_error"}), 500
     return jsonify({"total_consumed_seconds": total})
 

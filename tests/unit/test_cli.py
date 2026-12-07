@@ -99,8 +99,26 @@ class TestAdjustCommand(SlurmQuotaTestCase):
             "refund",
             seconds=None,
             append_reason=True,
+            comment_target="user",
         )
         m_quota.assert_not_called()
+
+    def test_adjust_consumption_comment_account(self):
+        code, _, m_consumption, _ = self._main(
+            "adjust",
+            "consumption",
+            "--user",
+            "alice",
+            "--account",
+            "hpc",
+            "--cpu",
+            "--minutes=+1",
+            "--reason",
+            "refund",
+            "--comment-account",
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(m_consumption.call_args.kwargs["comment_target"], "account")
 
     def test_adjust_consumption_requires_user_and_account(self):
         code, stderr, m_consumption, _ = self._main(

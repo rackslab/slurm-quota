@@ -244,8 +244,11 @@ def adjust_consumption_command(
     reason: Optional[str] = None,
     seconds: Optional[int] = None,
     append_reason: bool = True,
+    comment_target: Literal["user", "account"] = "user",
 ) -> None:
     """Adjust consumed CPU/GPU time of a user on an account via the REST API.
+    The reason is appended to the comment of the user, or of the account with
+    comment_target.
 
     Operator or admin role required.
     """
@@ -262,6 +265,7 @@ def adjust_consumption_command(
             delta_seconds,
             reason=reason,
             append_reason=append_reason,
+            comment_target=comment_target,
         )
 
         # New total is reported in seconds when the delta is given in seconds,

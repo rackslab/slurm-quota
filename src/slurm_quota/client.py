@@ -485,10 +485,15 @@ class APIClient:
         *,
         reason: str | None = None,
         append_reason: bool = True,
+        comment_target: Literal["user", "account"] = "user",
     ) -> int:
+        """Adjust consumption of a user on an account. The reason is appended
+        to the comment of the user, or of the account with comment_target."""
         path = f"consumption/{_quote_name(username)}/{_quote_name(account)}/{resource}"
         body: dict[str, Any] = {"delta_seconds": delta_seconds}
         _add_reason(body, reason, append_reason)
+        if reason is not None and append_reason and comment_target == "account":
+            body["append_reason"] = "account"
         payload = self._api_request(
             "PATCH",
             path,

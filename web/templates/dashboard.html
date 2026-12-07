@@ -304,6 +304,7 @@
   <form method="post" action="{{ url_for('consumption_post') }}" class="consumption-edit-form">
     <input type="hidden" name="_csrf" value="{{ csrf_token }}">
     <input type="hidden" name="resource" value="">
+    <input type="hidden" name="comment_target" value="user">
     <h3 id="consumption-dialog-title" class="edit-dialog-title">Adjust consumption</h3>
     <p id="consumption-dialog-current" class="edit-dialog-context"></p>
     <label class="edit-dialog-field">
@@ -338,7 +339,7 @@
     </label>
     <label class="edit-dialog-checkbox">
       <input type="checkbox" name="append_reason" checked>
-      Append reason to user and account comments
+      <span class="consumption-append-label">Append reason to user comment</span>
     </label>
     <div class="edit-dialog-actions">
       <button type="button" data-dialog-close>Cancel</button>
@@ -684,6 +685,11 @@
           var pairAccount = btn.getAttribute("data-account");
 
           consumptionForm.querySelector('input[name="resource"]').value = resource;
+          // The reason is appended to the comment of the clicked row side.
+          var commentTarget = target === "account" ? "account" : "user";
+          consumptionForm.querySelector('input[name="comment_target"]').value = commentTarget;
+          consumptionForm.querySelector(".consumption-append-label").textContent =
+            "Append reason to " + commentTarget + " comment";
           var resourceLabel = resource.toUpperCase();
           currentResource = resource;
 

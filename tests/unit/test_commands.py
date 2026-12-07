@@ -602,7 +602,29 @@ class TestAdjustCommands(SlurmQuotaTestCase):
             "+30 minutes (new total: 90 minutes)\n",
         )
         api.adjust_consumption.assert_called_once_with(
-            "bob", "hpc", "cpu", 1800, reason=None, append_reason=True
+            "bob",
+            "hpc",
+            "cpu",
+            1800,
+            reason=None,
+            append_reason=True,
+            comment_target="user",
+        )
+
+    def test_adjust_consumption_comment_account(self):
+        _, api = self._run(
+            adjust_consumption_command,
+            "bob",
+            "hpc",
+            True,
+            False,
+            30,
+            None,
+            "refund",
+            comment_target="account",
+        )
+        self.assertEqual(
+            api.adjust_consumption.call_args.kwargs["comment_target"], "account"
         )
 
     def test_adjust_user_quota_in_hours(self):

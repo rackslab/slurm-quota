@@ -1079,6 +1079,7 @@ class TestCommentsRoutes(SlurmQuotaTestCase):
         self.assertIn('class="comment-view-edit"', body)
         self.assertIn('action="/comments"', body)
         self.assertEqual(body.count('name="append_reason" checked'), 2)
+        self.assertIn('name="comment_target" value="user"', body)
 
     def test_dashboard_offers_add_comment_without_comment(self):
         body = self._dashboard("admin", comments=False)
@@ -1245,7 +1246,13 @@ class TestConsumptionRoutes(SlurmQuotaTestCase):
             )
         self.assertEqual(resp.status_code, 302)
         m_client.return_value.adjust_consumption.assert_called_once_with(
-            "alice", "hpc", "cpu", -900, reason=None, append_reason=False
+            "alice",
+            "hpc",
+            "cpu",
+            -900,
+            reason=None,
+            append_reason=False,
+            comment_target="user",
         )
 
     def _post_consumption(self, m_client, data):
@@ -1269,21 +1276,39 @@ class TestConsumptionRoutes(SlurmQuotaTestCase):
         with auth_disabled(), patch("slurm_quota.web.routes.api_client") as m_client:
             self._post_consumption(m_client, {"delta": "-45", "delta_unit": "seconds"})
         m_client.return_value.adjust_consumption.assert_called_once_with(
-            "alice", "hpc", "cpu", -45, reason=None, append_reason=False
+            "alice",
+            "hpc",
+            "cpu",
+            -45,
+            reason=None,
+            append_reason=False,
+            comment_target="user",
         )
 
     def test_consumption_post_delta_in_minutes(self):
         with auth_disabled(), patch("slurm_quota.web.routes.api_client") as m_client:
             self._post_consumption(m_client, {"delta": "2", "delta_unit": "minutes"})
         m_client.return_value.adjust_consumption.assert_called_once_with(
-            "alice", "hpc", "cpu", 120, reason=None, append_reason=False
+            "alice",
+            "hpc",
+            "cpu",
+            120,
+            reason=None,
+            append_reason=False,
+            comment_target="user",
         )
 
     def test_consumption_post_legacy_delta_minutes(self):
         with auth_disabled(), patch("slurm_quota.web.routes.api_client") as m_client:
             self._post_consumption(m_client, {"delta_minutes": "3"})
         m_client.return_value.adjust_consumption.assert_called_once_with(
-            "alice", "hpc", "cpu", 180, reason=None, append_reason=False
+            "alice",
+            "hpc",
+            "cpu",
+            180,
+            reason=None,
+            append_reason=False,
+            comment_target="user",
         )
 
     def test_consumption_post_rejects_invalid_unit(self):
@@ -1328,7 +1353,38 @@ class TestConsumptionRoutes(SlurmQuotaTestCase):
             -900,
             reason="correct billing error",
             append_reason=True,
+            comment_target="user",
         )
+
+    def test_consumption_post_forwards_comment_target(self):
+        for value, expected in (
+            ("account", "account"),
+            ("user", "user"),
+            ("bogus", "user"),
+        ):
+            with (
+                self.subTest(comment_target=value),
+                auth_disabled(),
+                patch("slurm_quota.web.routes.api_client") as m_client,
+            ):
+                self._post_consumption(
+                    m_client,
+                    {
+                        "delta": "2",
+                        "reason": "refund",
+                        "append_reason": "on",
+                        "comment_target": value,
+                    },
+                )
+            m_client.return_value.adjust_consumption.assert_called_once_with(
+                "alice",
+                "hpc",
+                "cpu",
+                120,
+                reason="refund",
+                append_reason=True,
+                comment_target=expected,
+            )
 
     def test_consumption_post_shows_success_message(self):
         with (

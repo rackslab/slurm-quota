@@ -97,12 +97,12 @@ Expected results::
 
 // tag::FT-ADJUST-005[]
 [[FT-ADJUST-005]]
-== FT-ADJUST-005 — Adjustment reason is saved in user and account comments
+== FT-ADJUST-005 — Adjustment reason is saved in user or account comment
 
 Feature:: Consumption adjustment
 Interface:: CLI
-Objective:: The reason of an adjustment is appended to the comments of both the user and the account, unless
-`--no-save-comment` is given.
+Objective:: The reason of an adjustment is appended to the comment of the user, or of the account with
+`--comment-account`, unless `--no-save-comment` is given.
 Prerequisites::
 * `{user_a}` and `{account_a}` have no comment.
 Steps::
@@ -111,11 +111,12 @@ Steps::
 [source,console,subs=attributes+]
 ----
 $ slurm-quota adjust consumption --user {user_a} --account {account_a} --cpu --minutes=+5 --reason "refund node failure"
+$ slurm-quota adjust consumption --user {user_a} --account {account_a} --cpu --minutes=+5 --reason "project refund" --comment-account
 $ slurm-quota adjust consumption --user {user_a} --account {account_a} --cpu --minutes=-5 --reason "hidden" --no-save-comment
 $ slurm-quota stats --user {user_a} --comments
 ----
 Expected results::
-* The comments of `{user_a}` and `{account_a}` are both `refund node failure`.
+* The comment of `{user_a}` is `refund node failure` and the comment of `{account_a}` is `project refund`.
 * The service logs record both adjustments with their reasons.
 // end::FT-ADJUST-005[]
 
@@ -133,12 +134,12 @@ Steps::
 . Sign in the dashboard as `{admin_user}`.
 . Expand the row of `{user_a}`, and on the breakdown row of `{account_a}`, click *Edit* in the CPU consumption cell.
 . Check that *User* and *Account* are filled with `{user_a}` and `{account_a}`, enter delta `30` in *Minutes*, reason
-`web refund`, keep *Append reason to user and account comments* checked, and click the submit button.
+`web refund`, keep *Append reason to user comment* checked, and click the submit button.
 . Adjust the GPU consumption of the same pair with delta `-10` in *Seconds*.
 Expected results::
 * The CPU consumption of `{user_a}`, of `{account_a}` and of the breakdown row is 30 minutes.
 * The GPU consumption stays 0.
-* The comments of `{user_a}` and `{account_a}` are `web refund`.
+* The comment of `{user_a}` is `web refund`, `{account_a}` has no comment.
 // end::FT-ADJUST-006[]
 
 // tag::FT-ADJUST-007[]
