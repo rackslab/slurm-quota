@@ -1489,6 +1489,33 @@ class TestTokensRoutes(SlurmQuotaTestCase):
         self.assertEqual(body.count('name="token_id"'), 1)
         self.assertIn('value="quotas:write"', body)
         self.assertNotIn('value="roles:write"', body)
+        self.assertNotIn('<th class="col-name">User</th>', body)
+        self.assertNotIn('name="username"', body)
+        m_client.return_value.list_app_tokens.assert_called_once_with()
+
+    def test_tokens_admin_lists_tokens_of_all_users(self):
+        with auth_disabled(), patch("slurm_quota.web.routes.api_client") as m_client:
+            m_client.return_value.list_app_tokens.return_value = _app_tokens()
+            client = web_app().test_client()
+            resp = client.get("/tokens")
+        self.assertEqual(resp.status_code, 200)
+        body = resp.get_data(as_text=True)
+        self.assertIn('<th class="col-name">User</th>', body)
+        self.assertIn('<td class="col-name">bob</td>', body)
+        self.assertIn('<input type="text" name="username" value=""', body)
+        self.assertIn('name="owner" value="bob"', body)
+        m_client.return_value.list_app_tokens.assert_called_once_with(show_all=True)
+
+    def test_tokens_admin_filters_tokens_by_username(self):
+        with auth_disabled(), patch("slurm_quota.web.routes.api_client") as m_client:
+            m_client.return_value.list_app_tokens.return_value = _app_tokens()
+            client = web_app().test_client()
+            resp = client.get("/tokens?username=bob")
+        self.assertEqual(resp.status_code, 200)
+        body = resp.get_data(as_text=True)
+        self.assertIn('<input type="text" name="username" value="bob"', body)
+        self.assertIn('<input type="hidden" name="username" value="bob">', body)
+        m_client.return_value.list_app_tokens.assert_called_once_with(username="bob")
 
     def test_tokens_redirects_without_role(self):
         with (
@@ -1590,7 +1617,58 @@ class TestTokensRoutes(SlurmQuotaTestCase):
                 follow_redirects=False,
             )
         self.assertEqual(resp.status_code, 302)
+        self.assertNotIn("username=", resp.headers["Location"])
         m_client.return_value.revoke_app_token.assert_called_once_with("abc123")
+
+    def test_tokens_post_revoke_own_token(self):
+        with auth_disabled(), patch("slurm_quota.web.routes.api_client") as m_client:
+            m_client.return_value.list_app_tokens.return_value = _app_tokens()
+            client = web_app().test_client()
+            with client.session_transaction() as sess:
+                sess["username"] = "bob"
+            csrf = extract_csrf(client.get("/tokens").get_data(as_text=True))
+            resp = client.post(
+                "/tokens",
+                data={
+                    "_csrf": csrf,
+                    "action": "revoke",
+                    "token_id": "abc123",
+                    "owner": "bob",
+                    "name": "ci",
+                },
+                follow_redirects=True,
+            )
+        body = resp.get_data(as_text=True)
+        self.assertIn("Application token revoked.", body)
+        self.assertNotIn("of bob revoked", body)
+
+    def test_tokens_post_revoke_token_of_other_user(self):
+        with auth_disabled(), patch("slurm_quota.web.routes.api_client") as m_client:
+            m_client.return_value.list_app_tokens.return_value = _app_tokens()
+            client = web_app().test_client()
+            with client.session_transaction() as sess:
+                sess["username"] = "alice"
+            csrf = extract_csrf(client.get("/tokens").get_data(as_text=True))
+            resp = client.post(
+                "/tokens",
+                data={
+                    "_csrf": csrf,
+                    "action": "revoke",
+                    "token_id": "abc123",
+                    "owner": "bob",
+                    "name": "ci",
+                    "username": "bob",
+                },
+                follow_redirects=False,
+            )
+            self.assertEqual(resp.status_code, 302)
+            self.assertIn("username=bob", resp.headers["Location"])
+            page = client.get(resp.headers["Location"])
+        self.assertIn(
+            "Application token ci of bob revoked.", page.get_data(as_text=True)
+        )
+        m_client.return_value.revoke_app_token.assert_called_once_with("abc123")
+        m_client.return_value.list_app_tokens.assert_called_with(username="bob")
 
     def test_tokens_post_requires_csrf(self):
         with auth_disabled(), patch("slurm_quota.web.routes.api_client"):

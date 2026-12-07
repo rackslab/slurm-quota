@@ -32,7 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - Token scopes checked on all REST API routes.
   - `/tokens` REST API routes to create, list and revoke application tokens.
   - `slurm-quota token create|list|revoke` subcommands.
-  - API tokens page in web dashboard.
+  - API tokens page in web dashboard, where admins also list and revoke application tokens of all users (#155).
   - `jwt.app_duration` (default 90 days) and `jwt.app_max_duration` (default 365 days) settings.
 - Comments on users and accounts (#112):
   - `PUT /comments/users/<username>` and `PUT /comments/accounts/<account>` REST API routes, with new `comments:write`

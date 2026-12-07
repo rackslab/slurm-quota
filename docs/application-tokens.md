@@ -48,6 +48,7 @@ Token names must be unique among the active tokens of a user. Requesting a scope
 the user, or a duration above `app_max_duration`, is refused.
 
 Users can also create application tokens on the **API tokens** page of the web dashboard, when logged in with LDAP.
+Admins see the application tokens of all users on this page, filter them by username and revoke any of them.
 
 ## Using tokens
 

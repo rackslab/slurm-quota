@@ -417,8 +417,17 @@ def roles_manager_accounts_post() -> Any:
 
 def _render_tokens(role: str, new_token: dict[str, Any] | None = None) -> Any:
     tokens: list[dict[str, Any]] = []
+    # Admins list the application tokens of all users, optionally filtered by
+    # username, other roles list their own tokens.
+    all_users = role == "admin"
+    selected_username = (request.args.get("username") or "").strip()
     try:
-        tokens = api_client().list_app_tokens()
+        if not all_users:
+            tokens = api_client().list_app_tokens()
+        elif selected_username:
+            tokens = api_client().list_app_tokens(username=selected_username)
+        else:
+            tokens = api_client().list_app_tokens(show_all=True)
     except ServiceHTTPError as exc:
         if exc.status == 401:
             return _session_expired(exc)
@@ -435,6 +444,8 @@ def _render_tokens(role: str, new_token: dict[str, Any] | None = None) -> Any:
     return render_template(
         "tokens.html",
         tokens=tokens,
+        all_users=all_users,
+        selected_username=selected_username,
         new_token=new_token,
         scopes=[(scope, SCOPES[scope]) for scope in scopes_for_role(role)],
         csrf_token=csrf_token(),
@@ -460,6 +471,8 @@ def tokens_post() -> Any:
         abort(400, description="Invalid or missing CSRF token.")
 
     action = (request.form.get("action") or "").strip()
+    # Username filter of the tokens list, kept after the action.
+    selected_username = (request.form.get("username") or "").strip() or None
     try:
         api = api_client()
         if action == "create":
@@ -477,7 +490,12 @@ def tokens_post() -> Any:
             token_id = (request.form.get("token_id") or "").strip()
             if token_id:
                 api.revoke_app_token(token_id)
-                flash("Application token revoked.", "success")
+                owner = (request.form.get("owner") or "").strip()
+                if owner and owner != _logged_in_username():
+                    name = (request.form.get("name") or "").strip()
+                    flash(f"Application token {name} of {owner} revoked.", "success")
+                else:
+                    flash("Application token revoked.", "success")
         else:
             flash("Unknown or invalid token action.", "error")
     except ValueError:
@@ -489,7 +507,7 @@ def tokens_post() -> Any:
     except ServiceUnreachableError as exc:
         flash(f"Failed to update application tokens: {exc}", "error")
 
-    return redirect(url_for("tokens"))
+    return redirect(url_for("tokens", username=selected_username))
 
 
 def _optional_form_reason() -> str | None:

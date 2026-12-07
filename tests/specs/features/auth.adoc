@@ -203,7 +203,7 @@ Expected results::
 
 // tag::FT-AUTH-009[]
 [[FT-AUTH-009]]
-== FT-AUTH-009 — Admins manage application tokens of all users
+== FT-AUTH-009 — Admins manage application tokens of all users with the CLI
 
 Feature:: Application tokens
 Interface:: CLI
@@ -222,7 +222,33 @@ Expected results::
 
 // tag::FT-AUTH-010[]
 [[FT-AUTH-010]]
-== FT-AUTH-010 — Manage application tokens in the dashboard
+== FT-AUTH-010 — Admins manage application tokens of all users in the dashboard
+
+Feature:: Application tokens
+Interface:: Web dashboard
+Objective:: Admins list the application tokens of all users on the *API tokens* page, filter them by username, and
+revoke them.
+Prerequisites::
+* `{user_a}` has an active application token `admin-web`, created with
+`slurm-quota token create admin-web --scope stats:read:own`.
+Steps::
+. Sign in the dashboard as `{admin_user}`, and open *API tokens*.
+. Filter the tokens on username `{user_a}`.
+. Revoke `admin-web`.
+. As `{user_a}`, run `slurm-quota token list`.
+. Sign in the dashboard as `{user_a}`, and open *API tokens*.
+Expected results::
+* The page of `{admin_user}` lists the application tokens of all users, with a *User* column and a *Username* filter.
+* With the filter, only the tokens of `{user_a}` are listed, and the filter is kept after the revocation.
+* After revocation, the page shows *Application token admin-web of {user_a} revoked.*, and `admin-web` is listed as
+`revoked`.
+* `token list` as `{user_a}` reports `admin-web` with status `revoked`.
+* The page of `{user_a}` lists their own tokens only, without *User* column nor *Username* filter.
+// end::FT-AUTH-010[]
+
+// tag::FT-AUTH-011[]
+[[FT-AUTH-011]]
+== FT-AUTH-011 — Manage application tokens in the dashboard
 
 Feature:: Application tokens
 Interface:: Web dashboard
@@ -239,11 +265,11 @@ Expected results::
 * The token works with the CLI.
 * After reload, the token value is no longer displayed, and `web-token` is listed as `active`.
 * After revocation, `web-token` is listed as `revoked`, and `slurm-quota token list` reports the same.
-// end::FT-AUTH-010[]
+// end::FT-AUTH-011[]
 
-// tag::FT-AUTH-011[]
-[[FT-AUTH-011]]
-== FT-AUTH-011 — Application tokens with the REST API
+// tag::FT-AUTH-012[]
+[[FT-AUTH-012]]
+== FT-AUTH-012 — Application tokens with the REST API
 
 Feature:: Application tokens
 Interface:: REST API
@@ -266,11 +292,11 @@ after `created_at`) and `status` `active`.
 * `GET /tokens` with the user token returns `{"tokens": [...]}` with `api-token`.
 * `GET /tokens` with the application token is refused with HTTP status `403`.
 * The deletion succeeds, and the token status becomes `revoked`.
-// end::FT-AUTH-011[]
+// end::FT-AUTH-012[]
 
-// tag::FT-AUTH-012[]
-[[FT-AUTH-012]]
-== FT-AUTH-012 — Issue tokens with JWT authentication
+// tag::FT-AUTH-013[]
+[[FT-AUTH-013]]
+== FT-AUTH-013 — Issue tokens with JWT authentication
 
 Feature:: Authentication
 Interface:: Admin command
@@ -289,11 +315,11 @@ Expected results::
 * `slurm-quota-token` prints a JWT. The second token expires 2 days later, as reported by `slurm-quota token`.
 * `token --save` prints `Authentication token saved to <path>`, and `stats` succeeds with the saved token.
 * `slurm-quota-token` run by `{user_a}` fails with exit code 1.
-// end::FT-AUTH-012[]
+// end::FT-AUTH-013[]
 
-// tag::FT-AUTH-013[]
-[[FT-AUTH-013]]
-== FT-AUTH-013 — Dashboard with a service token
+// tag::FT-AUTH-014[]
+[[FT-AUTH-014]]
+== FT-AUTH-014 — Dashboard with a service token
 
 Feature:: Authentication
 Interface:: Web dashboard
@@ -308,4 +334,4 @@ Steps::
 Expected results::
 * The dashboard shows the statistics of all users and accounts, without login page nor *Sign out* button.
 * After the removal of the service token, the dashboard shows the login page again.
-// end::FT-AUTH-013[]
+// end::FT-AUTH-014[]

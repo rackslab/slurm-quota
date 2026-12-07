@@ -66,11 +66,24 @@
 
 <section class="stats-section">
 <h2>Application tokens</h2>
+{% if all_users %}
+<form method="get" action="{{ url_for('tokens') }}" class="filters">
+  <label>Username
+    <input type="text" name="username" value="{{ selected_username }}" placeholder="alice">
+  </label>
+  <button type="submit">Filter</button>
+</form>
+{% endif %}
 {% if tokens %}
 <table class="stats-table tokens-table">
   <thead>
     <tr>
+      {% if all_users %}
+      <th class="col-name">User</th>
+      <th>Name</th>
+      {% else %}
       <th class="col-name">Name</th>
+      {% endif %}
       <th>ID</th>
       <th>Scopes</th>
       <th>Created</th>
@@ -82,7 +95,12 @@
   <tbody>
     {% for token in tokens %}
     <tr>
+      {% if all_users %}
+      <td class="col-name">{{ token.username }}</td>
+      <td>{{ token.name }}</td>
+      {% else %}
       <td class="col-name">{{ token.name }}</td>
+      {% endif %}
       <td><code>{{ token.id }}</code></td>
       <td>{{ token.scopes | join(", ") }}</td>
       <td>{{ token.created }}</td>
@@ -94,6 +112,11 @@
           <input type="hidden" name="_csrf" value="{{ csrf_token }}">
           <input type="hidden" name="action" value="revoke">
           <input type="hidden" name="token_id" value="{{ token.id }}">
+          {% if all_users %}
+          <input type="hidden" name="owner" value="{{ token.username }}">
+          <input type="hidden" name="name" value="{{ token.name }}">
+          <input type="hidden" name="username" value="{{ selected_username }}">
+          {% endif %}
           <button type="submit" class="stat-edit-btn">Revoke</button>
         </form>
         {% endif %}
