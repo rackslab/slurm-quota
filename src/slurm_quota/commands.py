@@ -857,10 +857,10 @@ def show_user_stats(
                 updated = format_epoch(item.get("comment_updated_at"))
                 if updated == "?":
                     updated = "unknown"
-                print(
-                    f"{'':<{first_column_width}}   # {comment} "
-                    f"(last modified: {updated})"
-                )
+                line = f"# {comment} (last modified: {updated})"
+                if _use_colors():
+                    line = f"\033[38;5;31m{line}\033[0m"  # dark cyan
+                print(line)
 
         def print_breakdown(key: str, name: str, other_key: str) -> None:
             for entry in breakdown_data:
