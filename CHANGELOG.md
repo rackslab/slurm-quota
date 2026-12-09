@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-09
+
 ### Added
 
 - Consumption is recorded for each user on each account, so administrators know which user consumed on which account
@@ -199,4 +201,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 [2.0.0rc1]: https://github.com/rackslab/slurm-quota/compare/v1.0.0...v2.0.0rc1
 [3.0.0]: https://github.com/rackslab/slurm-quota/compare/v2.0.0...v3.0.0
 [3.0.1]: https://github.com/rackslab/slurm-quota/compare/v3.0.0...v3.0.1
-[unreleased]: https://github.com/rackslab/slurm-quota/compare/v3.0.1...HEAD
+[4.0.0]: https://github.com/rackslab/slurm-quota/compare/v3.0.1...v4.0.0
+[unreleased]: https://github.com/rackslab/slurm-quota/compare/v4.0.0...HEAD

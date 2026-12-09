@@ -2,8 +2,8 @@
 :doctype: manpage
 :manmanual: Slurm Quota Prune
 :mansource: slurm-quota-prune
-:revnumber: 3.0.0
-:revdate: 2026-07-09
+:revnumber: 4.0.0
+:revdate: 2026-12-09
 
 == Name
 

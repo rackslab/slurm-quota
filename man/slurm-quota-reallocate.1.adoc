@@ -3,7 +3,7 @@
 :manmanual: Slurm Quota Reallocate
 :mansource: slurm-quota-reallocate
 :revnumber: 4.0.0
-:revdate: 2026-11-13
+:revdate: 2026-12-09
 
 == Name
 
