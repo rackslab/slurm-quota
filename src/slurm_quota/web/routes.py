@@ -535,7 +535,6 @@ def quotas_post() -> Any:
     target = (request.form.get("target") or "").strip()
     name = (request.form.get("name") or "").strip()
     resource = (request.form.get("resource") or "").strip()
-    unlimited = request.form.get("unlimited") == "on"
     quota_raw = (request.form.get("quota_minutes") or "").strip()
     mode = (request.form.get("mode") or "set").strip()
 
@@ -545,21 +544,20 @@ def quotas_post() -> Any:
 
     if mode == "delta":
         return _adjust_quota(target, name, resource)
-    if mode != "set":
-        flash("Invalid quota modification mode.", "error")
-        return redirect(url_for("dashboard"))
-
-    if unlimited:
+    if mode == "unlimited":
         quota_minutes = -1
-    else:
+    elif mode == "set":
         try:
             quota_minutes = int(quota_raw)
         except ValueError:
             flash("Invalid quota value.", "error")
             return redirect(url_for("dashboard"))
-        if quota_minutes < -1:
-            flash("Quota value must be -1 or greater.", "error")
+        if quota_minutes < 0:
+            flash("Quota value must be 0 or greater.", "error")
             return redirect(url_for("dashboard"))
+    else:
+        flash("Invalid quota modification mode.", "error")
+        return redirect(url_for("dashboard"))
 
     try:
         api = api_client()
@@ -593,10 +591,9 @@ def quotas_post() -> Any:
 
 
 def _adjust_quota(target: str, name: str, resource: str) -> Any:
-    """Adjust the quota of a user or an account by the signed delta of the
-    quota edit form."""
+    """Adjust the quota of a user or an account by the signed delta in minutes
+    of the quota edit form."""
     delta_raw = (request.form.get("delta") or "").strip()
-    delta_unit = (request.form.get("delta_unit") or MINUTES).strip().lower()
 
     try:
         delta = int(delta_raw)
@@ -604,21 +601,17 @@ def _adjust_quota(target: str, name: str, resource: str) -> Any:
         flash("Invalid quota delta.", "error")
         return redirect(url_for("dashboard"))
 
-    if delta_unit not in (MINUTES, HOURS):
-        flash("Invalid quota delta unit.", "error")
-        return redirect(url_for("dashboard"))
-
     try:
         quota_minutes = api_client().adjust_quota(
             "users" if target == "user" else "accounts",
             name,
             "cpu" if resource == "cpu" else "gpu",
-            delta * UNIT_SECONDS[delta_unit] // 60,
+            delta,
             reason=_optional_form_reason(),
             append_reason=_form_append_reason(),
         )
         flash(
-            f"Quota adjusted for {name} by {delta:+d} {delta_unit} "
+            f"Quota adjusted for {name} by {delta:+d} minutes "
             f"(new quota: {quota_minutes} minutes).",
             "success",
         )

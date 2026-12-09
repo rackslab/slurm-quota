@@ -229,12 +229,13 @@ Prerequisites::
 * Set quota: `{user_a}` CPU 600 minutes, `{account_a}` CPU unlimited. `{user_a}` has no comment.
 Steps::
 . Sign in the dashboard as `{admin_user}`.
-. On the row of `{user_a}`, click *Edit* in the CPU quota cell, select *Change by*, enter `2` in *Delta*, select
-*Hours* in *Delta unit*, enter reason `web extension`, and click *Adjust*.
+. On the row of `{user_a}`, click *Edit* in the CPU quota cell, select *Change by*, enter `120` in *Delta (minutes)*,
+enter reason `web extension`, and click *Adjust*.
 . On the row of `{account_a}`, click *Edit* in the CPU quota cell.
 Expected results::
-* Before submission, the dialog shows `Resulting quota: 12.00 hours`.
-* After submission, the dashboard reports `Quota adjusted for {user_a} by +2 hours (new quota: 720 minutes).`, the
+* The *Delta (minutes)* field is shown only when *Change by* is selected, without unit selector.
+* Before submission, the dialog shows `Resulting quota: 720 minutes`.
+* After submission, the dashboard reports `Quota adjusted for {user_a} by +120 minutes (new quota: 720 minutes).`, the
 CPU quota of `{user_a}` is 720 minutes and its comment is `web extension`.
 * For `{account_a}`, *Change by* is disabled, as its CPU quota is unlimited.
 // end::FT-ADJUST-010[]

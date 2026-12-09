@@ -133,12 +133,16 @@ Prerequisites::
 * `{user_a}` and `{account_a}` quotas are unlimited, `{account_a}` has no comment.
 Steps::
 . Sign in the dashboard as `{admin_user}`.
-. On the row of `{user_a}`, click *Edit* in the CPU quota cell, enter `1000` in *Quota (minutes)* and click *Set*.
-. On the row of `{account_a}`, click *Edit* in the GPU quota cell, enter `500`, enter reason `web change`, keep
-*Append reason to comment* checked and click *Set*.
-. On the row of `{account_a}`, click *Edit* in the CPU quota cell, check *Unlimited (∞)* and click *Set*.
+. On the row of `{user_a}`, click *Edit* in the CPU quota cell, select *Set value*, enter `1000` in *Quota (minutes)*
+and click *Set*.
+. On the row of `{account_a}`, click *Edit* in the GPU quota cell, select *Set value*, enter `500`, enter reason
+`web change`, keep *Append reason to comment* checked and click *Set*.
+. On the row of `{account_a}`, click *Edit* in the CPU quota cell, select *Unlimited (∞)* and click *Set*.
 . Run `slurm-quota stats --account {account_a} --comments` as `{admin_user}`.
 Expected results::
+* When a quota is unlimited, the dialog opens with *Unlimited (∞)* selected. Otherwise, it opens with *Set value*
+selected and the current quota in *Quota (minutes)*.
+* The *Quota (minutes)* field is shown only when *Set value* is selected.
 * After each change, the dashboard shows the new quota in the cell, and the usage bar matches it.
 * `{user_a}` has a CPU quota of 1000 minutes, `{account_a}` a GPU quota of 500 minutes and an unlimited CPU quota.
 * The comment of `{account_a}` is `web change`, in the dashboard and in the CLI.

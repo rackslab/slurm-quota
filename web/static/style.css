@@ -625,13 +625,6 @@ th {
   font-size: 0.9rem;
 }
 
-.quota-edit-form .quota-unlimited {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.9rem;
-}
-
 .quota-edit-form button,
 .comment-edit-form button,
 .consumption-edit-form button,
@@ -780,7 +773,20 @@ th {
 
 .quota-edit-form .quota-mode {
   display: flex;
-  gap: 1rem;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+}
+
+.quota-edit-form .edit-dialog-field {
+  gap: 0.5rem;
+}
+
+/* Reserve the line of the resulting quota, so the dialog keeps its size when
+   it appears. */
+.quota-edit-form .quota-delta-result {
+  line-height: 1.25;
+  min-height: 1.25em;
 }
 
 .quota-edit-form .quota-set-fields,

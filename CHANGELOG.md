@@ -26,7 +26,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
     service. It refuses to adjust unlimited quotas or to make quotas negative, and responds with the new
     `quota_minutes`.
   - `slurm-quota adjust quota` subcommand.
-  - Delta field in web dashboard quota edit dialog, with the resulting quota shown before submission.
+  - *Change by* option in web dashboard quota edit dialog, with a delta in minutes and the resulting quota shown before
+    submission. The dialog offers *Unlimited*, *Set value* and *Change by* options, and shows the value field of the
+    selected option only.
 - Seconds unit:
   - `slurm-quota stats --seconds` and `slurm-quota adjust consumption --seconds` options.
   - Seconds unit in web dashboard and delta unit selector in consumption adjustment dialog.

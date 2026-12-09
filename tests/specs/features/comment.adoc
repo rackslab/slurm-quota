@@ -116,13 +116,13 @@ Prerequisites::
 * The comment of `{user_a}` is `PhD student, thesis until 2027`, the comment of `{account_a}` is `Project A`.
 Steps::
 . Sign in the dashboard as `{admin_user}`.
-. On the row of `{account_a}`, click *Edit* in the CPU quota cell, enter `2000`, enter reason `quota extension`, keep
-*Append reason to comment* checked and click *Set*.
+. On the row of `{account_a}`, click *Edit* in the CPU quota cell, select *Set value*, enter `2000`, enter reason
+`quota extension`, keep *Append reason to comment* checked and click *Set*.
 . Expand the row of `{user_a}`, and on the breakdown row of `{account_a}`, click *Edit* in the CPU consumption cell,
 enter delta `10` in *Minutes*, reason `node failure refund`, keep *Append reason to user comment* checked, and click
 the submit button.
-. On the row of `{account_a}`, click *Edit* in the CPU quota cell, enter `3000`, enter reason `not in comment`, uncheck
-*Append reason to comment* and click *Set*.
+. On the row of `{account_a}`, click *Edit* in the CPU quota cell, select *Set value*, enter `3000`, enter reason
+`not in comment`, uncheck *Append reason to comment* and click *Set*.
 . Run `slurm-quota stats --user {user_a} --comments` as `{admin_user}`.
 Expected results::
 * The dashboard shows the comment `Project A | quota extension` for `{account_a}`, and
