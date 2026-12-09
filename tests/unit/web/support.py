@@ -7,6 +7,7 @@ from dataclasses import replace
 from unittest.mock import patch
 from urllib.parse import urlparse
 
+from slurm_quota.client import StatsData
 from slurm_quota.web.app import SlurmQuotaWebApp
 from slurm_quota.web.settings import SlurmQuotaWebSettings
 from tests.test_support import web_assets_root
@@ -90,12 +91,12 @@ def breakdown_entries() -> list[dict]:
 
 def stats_rows_with_breakdown():
     data = payload()
-    return data["users"], data["accounts"], breakdown_entries()
+    return StatsData(data["users"], data["accounts"], breakdown_entries())
 
 
 def stats_rows():
     data = payload()
-    return data["users"], data["accounts"], data.get("breakdown", [])
+    return StatsData(data["users"], data["accounts"], data.get("breakdown", []))
 
 
 def roles_users() -> list[dict]:

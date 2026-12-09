@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import io
 import os
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from slurm_quota.client import ServiceHTTPError, ServiceUnreachableError
+from slurm_quota.client import ServiceHTTPError, ServiceUnreachableError, StatsData
 from slurm_quota.commands import (
     RELOGIN_GUIDANCE,
     adjust_consumption_command,
@@ -110,7 +110,7 @@ class TestShowUserStats(SlurmQuotaTestCase):
         if side_effect is not None:
             m_api.return_value.stats.side_effect = side_effect
         else:
-            m_api.return_value.stats.return_value = return_value
+            m_api.return_value.stats.return_value = StatsData(*return_value)
         return m_api
 
     def test_no_data_for_explicit_username(self):
@@ -256,6 +256,28 @@ class TestShowUserStats(SlurmQuotaTestCase):
         self._mock_stats(return_value=(users, accounts, self._breakdown_entries()))
         out = self._run_show(username="alice", show_all=False)
         self.assertNotIn("#", out)
+
+    def test_warning_when_comments_not_visible(self):
+        self.env({"NO_COLOR": "1"})
+        users, accounts = _sample_users_and_accounts()
+        self._mock_stats(return_value=(users, accounts, [], False))
+        err = io.StringIO()
+        with redirect_stderr(err):
+            out = self._run_show(username="alice", show_all=False, show_comments=True)
+        self.assertEqual(
+            err.getvalue(),
+            "Warning: comments are visible to admins and operators only\n",
+        )
+        self.assertNotIn("#", out)
+
+    def test_no_warning_without_comments_option(self):
+        self.env({"NO_COLOR": "1"})
+        users, accounts = _sample_users_and_accounts()
+        self._mock_stats(return_value=(users, accounts, [], False))
+        err = io.StringIO()
+        with redirect_stderr(err):
+            self._run_show(username="alice", show_all=False)
+        self.assertEqual(err.getvalue(), "")
 
     def test_account_consumption_broken_down_by_user(self):
         self.env({"NO_COLOR": "1"})

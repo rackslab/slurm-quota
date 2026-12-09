@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+from slurm_quota.client import StatsData
 from tests.test_support import SlurmQuotaTestCase
 from tests.unit.web.support import configure_web_app, web_app
 
@@ -33,7 +34,7 @@ class TestSlurmQuotaWebApp(SlurmQuotaTestCase):
             patch("slurm_quota.web.app.ClientToken.load_value", return_value="env-jwt"),
             patch("slurm_quota.web.routes.api_client") as m_client,
         ):
-            m_client.return_value.stats.return_value = ([], [], [])
+            m_client.return_value.stats.return_value = StatsData([], [], [])
             client = web_app().test_client()
             resp = client.get("/")
         self.assertEqual(resp.status_code, 200)

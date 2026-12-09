@@ -70,10 +70,11 @@ class TestAPIClientStats(SlurmQuotaTestCase):
         with patch(
             "slurm_quota.client.urlopen", return_value=_FakeUrlopenResponse(payload)
         ):
-            users, accounts, breakdown = APIClient(token="jwt").stats(
+            users, accounts, breakdown, comments_visible = APIClient(token="jwt").stats(
                 "alice", None, False
             )
         self.assertEqual(breakdown, [])
+        self.assertTrue(comments_visible)
         self.assertEqual(len(users), 1)
         self.assertEqual(users[0]["username"], "alice")
         self.assertEqual(len(accounts), 1)
@@ -81,10 +82,21 @@ class TestAPIClientStats(SlurmQuotaTestCase):
 
     def test_empty_payload_lists_when_keys_missing(self):
         with patch("slurm_quota.client.urlopen", return_value=_FakeUrlopenResponse({})):
-            users, accounts, breakdown = APIClient(token="jwt").stats(None, None, True)
+            users, accounts, breakdown, _ = APIClient(token="jwt").stats(
+                None, None, True
+            )
         self.assertEqual(users, [])
         self.assertEqual(accounts, [])
         self.assertEqual(breakdown, [])
+
+    def test_returns_comments_visibility(self):
+        payload = _sample_payload()
+        payload["comments_visible"] = False
+        with patch(
+            "slurm_quota.client.urlopen", return_value=_FakeUrlopenResponse(payload)
+        ):
+            stats = APIClient(token="jwt").stats("alice", None, False)
+        self.assertFalse(stats.comments_visible)
 
     def test_returns_breakdown_when_requested(self):
         payload = _sample_payload()
@@ -100,7 +112,7 @@ class TestAPIClientStats(SlurmQuotaTestCase):
         with patch(
             "slurm_quota.client.urlopen", return_value=_FakeUrlopenResponse(payload)
         ) as m_urlopen:
-            _, _, breakdown = APIClient(token="jwt").stats(
+            _, _, breakdown, _ = APIClient(token="jwt").stats(
                 "alice", None, False, include_breakdown=True
             )
         self.assertIn("breakdown=true", m_urlopen.call_args[0][0].full_url)

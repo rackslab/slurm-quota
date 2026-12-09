@@ -11,12 +11,22 @@ import logging
 import os
 import ssl
 from http import HTTPStatus
-from typing import Any, Literal
+from typing import Any, Literal, NamedTuple
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode, urljoin, urlparse
 from urllib.request import Request, urlopen
 
 logger = logging.getLogger("slurm_quota")
+
+
+class StatsData(NamedTuple):
+    """Rows of /stats, and whether the comments of users and accounts are
+    visible to the requester (they are None otherwise)."""
+
+    users: list[dict[str, Any]]
+    accounts: list[dict[str, Any]]
+    breakdown: list[dict[str, Any]]
+    comments_visible: bool = True
 
 
 class ServiceHTTPError(Exception):
@@ -194,9 +204,10 @@ class APIClient:
         selected_account: str | None,
         show_all: bool,
         include_breakdown: bool = False,
-    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    ) -> StatsData:
         """
-        Request /stats and return user, account and breakdown rows.
+        Request /stats and return user, account and breakdown rows, with the
+        visibility of comments.
 
         Sends self.token as a Bearer header when set.
 
@@ -208,8 +219,9 @@ class APIClient:
                 user/account pair.
 
         Returns:
-            (users_data, accounts_data, breakdown_data) lists from the JSON
-            payload. breakdown_data is empty unless include_breakdown is True.
+            StatsData with users, accounts and breakdown lists from the JSON
+            payload, breakdown being empty unless include_breakdown is True,
+            and comments_visible, True when the service does not tell.
 
         Raises:
             ServiceHTTPError: Response status was not HTTP OK.
@@ -232,7 +244,8 @@ class APIClient:
         users_data: list[dict[str, Any]] = list(stats_payload.get("users", []))
         accounts_data: list[dict[str, Any]] = list(stats_payload.get("accounts", []))
         breakdown_data: list[dict[str, Any]] = list(stats_payload.get("breakdown", []))
-        return users_data, accounts_data, breakdown_data
+        comments_visible = bool(stats_payload.get("comments_visible", True))
+        return StatsData(users_data, accounts_data, breakdown_data, comments_visible)
 
     def me(self) -> dict[str, Any]:
         return self._api_request("GET", "me")

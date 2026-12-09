@@ -792,12 +792,18 @@ def show_user_stats(
 
     try:
         api = _api_client_from_token()
-        users_data, accounts_data, breakdown_data = api.stats(
+        users_data, accounts_data, breakdown_data, comments_visible = api.stats(
             selected_username,
             account,
             show_all,
             include_breakdown=breakdown_under_users or breakdown_under_accounts,
         )
+
+        if show_comments and not comments_visible:
+            print(
+                "Warning: comments are visible to admins and operators only",
+                file=sys.stderr,
+            )
 
         if not users_data and not accounts_data:
             if username:

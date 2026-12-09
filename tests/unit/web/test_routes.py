@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
-from slurm_quota.client import ServiceHTTPError, ServiceUnreachableError
+from slurm_quota.client import ServiceHTTPError, ServiceUnreachableError, StatsData
 from tests.test_support import SlurmQuotaTestCase
 from tests.unit.web.support import (
     auth_disabled,
@@ -1037,7 +1037,7 @@ class TestCommentsRoutes(SlurmQuotaTestCase):
         configure_web_app()
 
     def _dashboard(self, role: str, comments: bool = True) -> str:
-        users, accounts, breakdown = stats_rows()
+        users, accounts, breakdown, _ = stats_rows()
         if comments:
             users[0]["comment"] = "PhD <student>"
             users[0]["comment_updated_at"] = 1764844320
@@ -1049,7 +1049,9 @@ class TestCommentsRoutes(SlurmQuotaTestCase):
             patch("slurm_quota.web.routes.current_role", return_value=role),
             patch("slurm_quota.web.routes.api_client") as m_client,
         ):
-            m_client.return_value.stats.return_value = (users, accounts, breakdown)
+            m_client.return_value.stats.return_value = StatsData(
+                users, accounts, breakdown
+            )
             resp = web_app().test_client().get("/")
         self.assertEqual(resp.status_code, 200)
         return resp.get_data(as_text=True)

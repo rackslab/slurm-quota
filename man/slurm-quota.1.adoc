@@ -168,6 +168,9 @@ Options:
   Display the comment of users and accounts, when defined (see *comments*), on
   a line starting with `#` below their row, followed by the date of its last
   modification (`unknown` for comments set before this date was recorded).
+  Comments are visible to admins and operators only, unless the service is
+  configured with `authorization.public_comments`. A warning is printed when
+  comments are not visible.
 
 *--hours*::
   Display values in hours instead of minutes.
@@ -454,10 +457,11 @@ slurm-quota account-gpu-quota projX 50000
 
 Set the free text comment of a user or an account, or remove it with *--clear*.
 The comment must be a single line of at most 1000 characters. It is displayed
-by the *stats* command with *--comments* and in the web dashboard to everyone
-who can see the user or the account. The user or account is created in the
-database with default quotas when missing. Requires a saved JWT token or
-`SLURM_QUOTA_TOKEN`, and operator or admin role.
+by the *stats* command with *--comments* and in the web dashboard to admins and
+operators, and to users and managers who can see the user or the account when
+the service is configured with `authorization.public_comments`. The user or
+account is created in the database with default quotas when missing. Requires a
+saved JWT token or `SLURM_QUOTA_TOKEN`, and operator or admin role.
 
 Options:
 
