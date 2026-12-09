@@ -1,7 +1,8 @@
 = Comments (COMMENT)
 
 Operators and admins attach a free text comment, a single line of at most 1000 characters, to users and accounts.
-Comments are visible in statistics to everyone who can see the user or the account.
+Comments are visible in statistics to admins and operators. They are visible to users and managers, for the users and
+accounts they can see, only when the REST API is configured with `authorization.public_comments=true`.
 
 // tag::FT-COMMENT-001[]
 [[FT-COMMENT-001]]
@@ -59,45 +60,26 @@ Expected results::
 
 // tag::FT-COMMENT-003[]
 [[FT-COMMENT-003]]
-== FT-COMMENT-003 — Comments are visible to users
-
-Feature:: Comments
-Interface:: CLI
-Objective:: Users see the comments of themselves and their accounts.
-Prerequisites::
-* <<FT-COMMENT-001>> passed, and `{account_a}` comment is set to `Project A`.
-Steps::
-. As `{user_b}`, run `slurm-quota stats --comments`.
-. As `{user_a}`, run `slurm-quota stats --comments`.
-Expected results::
-* `{user_b}` sees the comment `Project A` of `{account_a}`, and no comment of `{user_a}` which is not listed.
-* `{user_a}` sees its own comment and the comment of `{account_a}`.
-// end::FT-COMMENT-003[]
-
-// tag::FT-COMMENT-004[]
-[[FT-COMMENT-004]]
-== FT-COMMENT-004 — Edit comments in the dashboard
+== FT-COMMENT-003 — Edit comments in the dashboard
 
 Feature:: Comments
 Interface:: Web dashboard
 Objective:: Comments are displayed in the dashboard, and operators and admins can edit them.
 Prerequisites::
-* <<FT-COMMENT-003>> passed.
+* The comment of `{user_a}` is `PhD student, thesis until 2027`, the comment of `{account_a}` is `Project A`.
 Steps::
 . Sign in the dashboard as `{admin_user}`.
 . Edit the comment of `{account_a}`, set `Project A, extended`, and click *Set*.
 . Edit the comment of `{user_a}`, empty the *Comment (empty to remove)* field, and click *Set*.
-. Sign in the dashboard as `{user_b}`.
 Expected results::
 * As `{admin_user}`, the dashboard shows `Project A, extended` for `{account_a}` and no comment for `{user_a}`.
 * The comment dialog of `{account_a}` shows `Last modified on <date>`, where `<date>` is the date and time of the edition.
-* As `{user_b}`, the dashboard shows the comment of `{account_a}`, without edit control.
 * `slurm-quota stats --all --comments` shows the same comments.
-// end::FT-COMMENT-004[]
+// end::FT-COMMENT-003[]
 
-// tag::FT-COMMENT-005[]
-[[FT-COMMENT-005]]
-== FT-COMMENT-005 — Comments with the REST API
+// tag::FT-COMMENT-004[]
+[[FT-COMMENT-004]]
+== FT-COMMENT-004 — Comments with the REST API
 
 Feature:: Comments
 Interface:: REST API
@@ -120,11 +102,11 @@ Expected results::
 * The `comment` of `{user_b}` is `set by API` in the first statistics, and `null` in the second.
 * The `comment_updated_at` of `{user_b}` is the epoch time of the first request in the first statistics, and `null` in
 the second.
-// end::FT-COMMENT-005[]
+// end::FT-COMMENT-004[]
 
-// tag::FT-COMMENT-006[]
-[[FT-COMMENT-006]]
-== FT-COMMENT-006 — Dashboard reasons are appended to existing comments
+// tag::FT-COMMENT-005[]
+[[FT-COMMENT-005]]
+== FT-COMMENT-005 — Dashboard reasons are appended to existing comments
 
 Feature:: Comments
 Interface:: Web dashboard
@@ -148,4 +130,98 @@ Expected results::
 appended to the comment of the user only, as the dialog is opened from the user table.
 * `stats` shows the same comments, without `not in comment`, with the date of the quota extension as last modification
 date of the comment of `{account_a}`, and the date of the consumption adjustment for `{user_a}`.
+// end::FT-COMMENT-005[]
+
+// tag::FT-COMMENT-006[]
+[[FT-COMMENT-006]]
+== FT-COMMENT-006 — Comments are visible to admins and operators
+
+Feature:: Comments
+Interface:: CLI, Web dashboard
+Objective:: With the default configuration, admins and operators see the comments of all users and accounts.
+Prerequisites::
+* The REST API has no `authorization.public_comments` setting.
+* `{operator_user}` has the operator role.
+* The comment of `{user_a}` is `PhD student`, the comment of `{account_a}` is `Project A`.
+Steps::
+. As `{admin_user}` and as `{operator_user}`, run `slurm-quota stats --all --comments`.
+. Sign in the dashboard as `{admin_user}`, then as `{operator_user}`, and open the comment of `{account_a}`.
+Expected results::
+* Both commands show `# PhD student (last modified: <date>)` below `{user_a}` and
+`# Project A (last modified: <date>)` below `{account_a}`, without warning.
+* In the dashboard, the comment icons of `{user_a}` and `{account_a}` are highlighted, and the comment dialog of
+`{account_a}` shows `Project A` with an *Edit* button, for both users.
 // end::FT-COMMENT-006[]
+
+// tag::FT-COMMENT-007[]
+[[FT-COMMENT-007]]
+== FT-COMMENT-007 — Comments are hidden from users and managers by default
+
+Feature:: Comments
+Interface:: CLI, Web dashboard
+Objective:: With the default configuration, users and managers do not see comments.
+Prerequisites::
+* <<FT-COMMENT-006>> passed.
+* `{manager_user}` has the manager role, and manages `{account_a}`.
+Steps::
+. As `{user_a}`, run `slurm-quota stats --comments`.
+. As `{manager_user}`, run `slurm-quota stats --account {account_a} --comments`.
+. Sign in the dashboard as `{user_a}`, then as `{manager_user}`.
+Expected results::
+* Both commands print the statistics without comment, and the warning
+`Warning: comments are visible to admins and operators only` on standard error.
+* In the dashboard, no comment icon is shown for `{user_a}` nor `{account_a}`, for both users.
+// end::FT-COMMENT-007[]
+
+// tag::FT-COMMENT-008[]
+[[FT-COMMENT-008]]
+== FT-COMMENT-008 — Comments are visible to users and managers with public comments
+
+Feature:: Comments
+Interface:: CLI, Web dashboard
+Objective:: With `authorization.public_comments=true`, users and managers see the comments of the users and accounts
+they can see, without edit control.
+Prerequisites::
+* <<FT-COMMENT-007>> passed.
+* The REST API is configured with `authorization.public_comments=true` and restarted
+(`systemctl restart slurm-quota.socket`).
+Steps::
+. As `{user_b}`, run `slurm-quota stats --comments`.
+. As `{user_a}`, run `slurm-quota stats --comments`.
+. As `{manager_user}`, run `slurm-quota stats --account {account_a} --comments`.
+. Sign in the dashboard as `{user_b}`, and open the comment of `{account_a}`.
+. Remove `authorization.public_comments` and restart the REST API.
+Expected results::
+* `{user_b}` sees the comment `Project A` of `{account_a}`, and no comment of `{user_a}` which is not listed.
+* `{user_a}` sees its own comment and the comment of `{account_a}`.
+* `{manager_user}` sees the comment of `{account_a}`.
+* No command prints a warning.
+* In the dashboard, the comment dialog of `{account_a}` shows `Project A` without *Edit* button.
+// end::FT-COMMENT-008[]
+
+// tag::FT-COMMENT-009[]
+[[FT-COMMENT-009]]
+== FT-COMMENT-009 — Comments are hidden in the REST API
+
+Feature:: Comments
+Interface:: REST API
+Objective:: `GET /stats` returns comments only to admins and operators with the `stats:read:all` scope by default.
+Prerequisites::
+* <<FT-COMMENT-006>> passed, and the REST API has no `authorization.public_comments` setting.
+* The comment of `{admin_user}` is `Admin`.
+* `USER_TOKEN` holds a token of `{user_a}`.
+* `ADMIN_TOKEN` holds an application token of `{admin_user}`, created with
+`slurm-quota token create own-stats --scope stats:read:own`.
+Steps::
+. Run:
++
+[source,console,subs=attributes+]
+----
+$ curl -s -H "Authorization: Bearer $USER_TOKEN" {api_url}stats
+$ curl -s -H "Authorization: Bearer $ADMIN_TOKEN" {api_url}stats
+----
+. As `{admin_user}`, revoke the token `own-stats`, and clear the comment of `{admin_user}`.
+Expected results::
+* In both responses, `comments_visible` is `false`, and the `comment` and `comment_updated_at` of all users and
+accounts are `null`, including `{user_a}`, `{account_a}` and `{admin_user}`.
+// end::FT-COMMENT-009[]
