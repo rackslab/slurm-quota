@@ -48,7 +48,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - `PUT /comments/users/<username>` and `PUT /comments/accounts/<account>` REST API routes, with new `comments:write`
     scope for operators and admins. Comments are returned in `GET /stats` to operators and admins, and to users and
     managers when new `public_comments` setting is enabled in `[authorization]` section of service configuration (#164).
-  - `slurm-quota comments` command and `slurm-quota stats --comments` option.
+  - `slurm-quota comments` command and `slurm-quota stats --comments` option, which prints comments in color when
+    standard output is a terminal and warns on standard error when comments are hidden from the requester.
   - Comments display and edition dialog in web dashboard.
   - Reasons of quota changes and consumption adjustments are appended to comments, unless `append_reason` is false in
     REST API, `--no-save-comment` option is given to CLI or the _Append reason to comment_ checkbox is unchecked in web
