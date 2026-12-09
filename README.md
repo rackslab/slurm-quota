@@ -343,7 +343,10 @@ responses: `username` limits users and accounts to that user's Slurm association
 consumed and preallocated times in seconds (`total_consumed_cpu_seconds`, `total_preallocated_cpu_seconds` and their GPU
 counterparts), quotas in minutes (`quota_cpu_minutes`, `quota_gpu_minutes`, `-1` means unlimited), the free text
 `comment` of the user or account (`null` when not defined) and `comment_updated_at`, the date of its last modification
-in epoch seconds (`null` without comment, or for comments set before this date was recorded).
+in epoch seconds (`null` without comment, or for comments set before this date was recorded). Comments are internal
+notes returned with the `stats:read:all` scope of **admin** and **operator** only, unless `public_comments=true` is set
+in `[authorization]` section of `serve.ini`. Otherwise, `comment` and `comment_updated_at` are `null`. The boolean
+`comments_visible` field of the object tells whether comments are returned.
 
 With `breakdown=true` (e.g. `/stats?username=alice&breakdown=true`), the object also contains a `breakdown` array with
 the consumption of each user on each account: `username`, `account`, `consumed_cpu_seconds`, `consumed_gpu_seconds` and
@@ -547,6 +550,9 @@ options (`bind_dn`, `restricted_groups`, TLS to the directory, and so on) are do
 List bootstrap admin usernames under `[authorization] admins`. These users can list all roles and grant or revoke
 manager access. They can also list and revoke application tokens of all users, unless `admins_manage_tokens=false` is
 set in `[authorization]`.
+
+Comments of users and accounts are visible to admins and operators only. Set `public_comments=true` in `[authorization]`
+to also show them to users and managers, for the users and accounts they can see in statistics.
 
 Restart the API service after changing `serve.ini`:
 

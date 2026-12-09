@@ -18,6 +18,10 @@ authorization:
     type: bool
     default: true
     doc: Admins list and revoke application tokens of other users
+  public_comments:
+    type: bool
+    default: false
+    doc: Users and managers see comments of users and accounts they can see in statistics
 
 ldap:
   _doc: LDAP directory settings

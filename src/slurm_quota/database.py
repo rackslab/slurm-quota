@@ -1190,6 +1190,7 @@ def _query_aggregate(
     table: str,
     key: str,
     names: Optional[set[str]],
+    include_comments: bool = True,
 ) -> list[dict[str, Any]]:
     """Return consumption, preallocation, quota aggregates and comments, with
     their last modification date, of users or accounts.
@@ -1203,9 +1204,15 @@ def _query_aggregate(
         table: "users" or "accounts".
         key: Primary key column of table ("username" or "account").
         names: Optional set of names to restrict results, None for all.
+        include_comments: If False, comments and their last modification date
+            are not read and None in results.
     """
     if names is not None and len(names) == 0:
         return []
+    comment_columns = (
+        "e.comment, e.comment_updated_at" if include_comments else "NULL, NULL"
+    )
+    comment_group_by = ", e.comment, e.comment_updated_at" if include_comments else ""
     where = ""
     params: tuple[str, ...] = ()
     if names is not None:
@@ -1238,12 +1245,12 @@ def _query_aggregate(
                ) as total_preallocated_gpu_seconds,
                e.quota_gpu_minutes, e.last_updated,
                COALESCE(SUM(COALESCE(j.array_size, 0)), 0) as job_count,
-               e.comment, e.comment_updated_at
+               {comment_columns}
         FROM {table} e
         LEFT JOIN jobs_preallocations j ON e.{key} = j.{key}
         {where}
         GROUP BY e.{key}, e.quota_cpu_minutes, e.quota_gpu_minutes,
-                 e.last_updated, e.comment, e.comment_updated_at
+                 e.last_updated{comment_group_by}
         ORDER BY e.{key}
         """,
         params,
@@ -1284,14 +1291,19 @@ def _query_aggregate(
 def query_users_aggregate(
     conn: sqlite3.Connection,
     usernames: Optional[set[str]] = None,
+    include_comments: bool = True,
 ) -> list[dict[str, Any]]:
-    return _query_aggregate(conn, "users", "username", usernames)
+    return _query_aggregate(conn, "users", "username", usernames, include_comments)
 
 
 def query_accounts_aggregate(
-    conn: sqlite3.Connection, accounts_filter: Optional[set[str]] = None
+    conn: sqlite3.Connection,
+    accounts_filter: Optional[set[str]] = None,
+    include_comments: bool = True,
 ) -> list[dict[str, Any]]:
-    return _query_aggregate(conn, "accounts", "account", accounts_filter)
+    return _query_aggregate(
+        conn, "accounts", "account", accounts_filter, include_comments
+    )
 
 
 def query_consumption_breakdown(

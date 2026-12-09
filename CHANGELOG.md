@@ -44,7 +44,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - `jwt.app_duration` (default 90 days) and `jwt.app_max_duration` (default 365 days) settings.
 - Comments on users and accounts (#112):
   - `PUT /comments/users/<username>` and `PUT /comments/accounts/<account>` REST API routes, with new `comments:write`
-    scope for operators and admins. Comments are returned in `GET /stats`.
+    scope for operators and admins. Comments are returned in `GET /stats` to operators and admins, and to users and
+    managers when new `public_comments` setting is enabled in `[authorization]` section of service configuration (#164).
   - `slurm-quota comments` command and `slurm-quota stats --comments` option.
   - Comments display and edition dialog in web dashboard.
   - Reasons of quota changes and consumption adjustments are appended to comments, unless `append_reason` is false in

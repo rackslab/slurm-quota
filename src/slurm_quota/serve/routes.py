@@ -322,6 +322,12 @@ def stats() -> Any:
 
     level = next(scope for scope in reversed(STATS_SCOPES) if scope in g.scopes)
     visibility = StatsVisibility.for_level(cast(str, request.user.login), level)
+    # Comments are internal notes, returned to admins and operators only,
+    # unless they are public in configuration.
+    assert current_app.settings is not None
+    comments_visible = (
+        level == "stats:read:all" or current_app.settings.authorization.public_comments
+    )
 
     # Users and accounts of stats, and users and accounts selecting the pairs
     # of the consumption breakdown, as in query_consumption_breakdown(). None
@@ -352,15 +358,23 @@ def stats() -> Any:
         breakdown_usernames = {visibility.viewer}
         breakdown_accounts = visibility.managed_accounts
 
-    payload: dict[str, Any] = {"users": [], "accounts": []}
+    payload: dict[str, Any] = {
+        "users": [],
+        "accounts": [],
+        "comments_visible": comments_visible,
+    }
     if include_breakdown:
         payload["breakdown"] = []
     if not os.path.exists(slurm_quota.DB_PATH):
         return jsonify(payload)
     try:
         with connect_database() as conn:
-            payload["users"] = query_users_aggregate(conn, usernames)
-            payload["accounts"] = query_accounts_aggregate(conn, accounts)
+            payload["users"] = query_users_aggregate(
+                conn, usernames, include_comments=comments_visible
+            )
+            payload["accounts"] = query_accounts_aggregate(
+                conn, accounts, include_comments=comments_visible
+            )
             if include_breakdown:
                 payload["breakdown"] = [
                     pair

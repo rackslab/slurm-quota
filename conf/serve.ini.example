@@ -21,6 +21,8 @@ admins=
   admin-user
 # Prevent admins from listing and revoking application tokens of other users:
 # admins_manage_tokens=false
+# Show comments of users and accounts to users and managers:
+# public_comments=true
 
 # Native HTTPS (optional; cert and key are required when enabled):
 #

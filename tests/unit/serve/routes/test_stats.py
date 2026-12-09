@@ -16,7 +16,7 @@ from slurm_quota.database import (
     update_user_and_account_resources,
 )
 from slurm_quota.serve.routes import StatsVisibility
-from tests.test_support import SlurmQuotaTestCase
+from tests.test_support import SlurmQuotaTestCase, serve_conf_defs
 from tests.unit.serve.routes.base import ServeRoutesTestCase, app
 from tests.unit.serve.support import issue_test_token
 
@@ -171,36 +171,6 @@ class TestStatsRoute(ServeRoutesTestCase):
         body = json.loads(resp.data)
         self.assertEqual(len(body["users"]), 1)
         self.assertEqual(body["users"][0]["username"], "bob")
-
-    def test_user_sees_comments_of_own_user_and_accounts(self):
-        with self.db_connection() as conn:
-            self.insert_consumption(conn, "carol", "hpc")
-            self.insert_consumption(conn, "bob", "dev")
-            self.insert_associations(conn, ("carol", "hpc"), ("bob", "dev"))
-            conn.commit()
-        with patch("slurm_quota.database.time.time", return_value=1000):
-            set_user_comment("carol", "PhD student")
-            set_account_comment("hpc", "Project X")
-            set_account_comment("dev", "Hidden")
-
-        client = app.test_client()
-        resp = client.get("/stats", headers=self._headers("carol"))
-        self.assertEqual(resp.status_code, 200)
-        body = json.loads(resp.data)
-        self.assertEqual(
-            [
-                (user["username"], user["comment"], user["comment_updated_at"])
-                for user in body["users"]
-            ],
-            [("carol", "PhD student", 1000)],
-        )
-        self.assertEqual(
-            [
-                (account["account"], account["comment"], account["comment_updated_at"])
-                for account in body["accounts"]
-            ],
-            [("hpc", "Project X", 1000)],
-        )
 
     def test_user_scoped_stats_default(self):
         init_database()
@@ -516,6 +486,113 @@ class TestStatsRoute(ServeRoutesTestCase):
         self.assertEqual(len(bob_entries), 1)
         usernames = [entry["username"] for entry in body["users"]]
         self.assertEqual(len(usernames), len(set(usernames)))
+
+
+class TestStatsComments(ServeRoutesTestCase):
+    """Comments in GET /stats, returned to admins and operators, and to users
+    and managers with public_comments."""
+
+    def setUp(self):
+        super().setUp()
+        with self.db_connection() as conn:
+            self.insert_consumption(conn, "carol", "hpc")
+            self.insert_consumption(conn, "bob", "dev")
+            self.insert_associations(conn, ("carol", "hpc"), ("bob", "dev"))
+            conn.commit()
+        with patch("slurm_quota.database.time.time", return_value=1000):
+            set_user_comment("carol", "PhD student")
+            set_account_comment("hpc", "Project X")
+            set_account_comment("dev", "Hidden")
+
+    def _enable_public_comments(self) -> None:
+        self._site_ini.write_text(
+            self._site_ini.read_text(encoding="utf-8").replace(
+                "[jwt]", "public_comments=true\n\n[jwt]"
+            ),
+            encoding="utf-8",
+        )
+        app.setup(serve_conf_defs(), self._site_ini)
+
+    def _grant_operator(self, username: str) -> None:
+        with self.db_connection() as conn:
+            grant_operator(conn, username)
+            conn.commit()
+
+    def _grant_manager(self, username: str, *accounts: str) -> None:
+        with self.db_connection() as conn:
+            grant_manager(conn, username)
+            for account in accounts:
+                grant_manager_account(conn, username, account)
+            conn.commit()
+
+    def _comments(
+        self, headers: dict[str, str], query: str = ""
+    ) -> tuple[bool, list[tuple], list[tuple]]:
+        """Return comments_visible, and the name, comment and comment date of
+        users and accounts of GET /stats."""
+        resp = app.test_client().get(f"/stats{query}", headers=headers)
+        self.assertEqual(resp.status_code, 200)
+        body = json.loads(resp.data)
+        return (
+            body["comments_visible"],
+            [
+                (user["username"], user["comment"], user["comment_updated_at"])
+                for user in body["users"]
+            ],
+            [
+                (account["account"], account["comment"], account["comment_updated_at"])
+                for account in body["accounts"]
+            ],
+        )
+
+    def test_user_gets_no_comments_by_default(self):
+        self.assertEqual(
+            self._comments(self._headers("carol")),
+            (False, [("carol", None, None)], [("hpc", None, None)]),
+        )
+
+    def test_manager_gets_no_comments_by_default(self):
+        self._grant_manager("dave", "hpc")
+        self.assertEqual(
+            self._comments(self._headers("dave"), "?account=hpc"),
+            (False, [], [("hpc", None, None)]),
+        )
+
+    def test_operator_gets_comments(self):
+        self._grant_operator("dave")
+        visible, users, accounts = self._comments(self._headers("dave"))
+        self.assertTrue(visible)
+        self.assertIn(("carol", "PhD student", 1000), users)
+        self.assertEqual(
+            accounts, [("dev", "Hidden", 1000), ("hpc", "Project X", 1000)]
+        )
+
+    def test_admin_gets_comments(self):
+        visible, users, _ = self._comments(self._headers("alice"))
+        self.assertTrue(visible)
+        self.assertIn(("carol", "PhD student", 1000), users)
+
+    def test_admin_token_restricted_to_own_stats_gets_no_comments(self):
+        set_user_comment("alice", "Admin")
+        token = issue_test_token(self._site_ini, "alice", ["stats:read:own"])
+        visible, users, _ = self._comments({"Authorization": f"Bearer {token}"})
+        self.assertFalse(visible)
+        self.assertEqual(users, [("alice", None, None)])
+
+    def test_user_gets_comments_with_public_comments(self):
+        self._enable_public_comments()
+        self.assertEqual(
+            self._comments(self._headers("carol")),
+            (True, [("carol", "PhD student", 1000)], [("hpc", "Project X", 1000)]),
+        )
+
+    def test_manager_gets_comments_with_public_comments(self):
+        self._enable_public_comments()
+        self._grant_manager("dave", "hpc")
+        self.assertEqual(
+            self._comments(self._headers("dave"), "?account=hpc"),
+            (True, [], [("hpc", "Project X", 1000)]),
+        )
 
 
 class TestStatsBreakdown(ServeRoutesTestCase):

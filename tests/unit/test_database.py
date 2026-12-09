@@ -748,6 +748,21 @@ class TestComments(SlurmQuotaTestCase):
         )
         self.assertEqual(accounts[0]["comment"], "Project X")
 
+    def test_aggregates_without_comments(self):
+        init_database()
+        with self.db_connection() as conn:
+            self.insert_consumption(conn, "alice", "hpc", cpu_minutes=1)
+            conn.commit()
+        set_user_comment("alice", "PhD student")
+        set_account_comment("hpc", "Project X")
+        with self.db_connection() as conn:
+            (user,) = query_users_aggregate(conn, include_comments=False)
+            (account,) = query_accounts_aggregate(conn, include_comments=False)
+        for row in (user, account):
+            self.assertIsNone(row["comment"])
+            self.assertIsNone(row["comment_updated_at"])
+            self.assertEqual(row["total_consumed_cpu_seconds"], 60)
+
     @staticmethod
     def comment_updated_at(conn, table: str, key: str, name: str):
         return conn.execute(
